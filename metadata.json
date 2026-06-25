@@ -1,0 +1,6 @@
+{
+  "name": "Sportix Bike Fit",
+  "description": "Sistema profissional de Bike Fit biomecânico e análise por imagem da Sportix Bike Shop com IA e motores de cálculo Lemond e Hamley.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

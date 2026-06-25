@@ -1,0 +1,39 @@
+version: '3.8'
+
+services:
+  db:
+    image: mysql:8.0
+    container_name: sportix_mysql_db
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: RootSecurePassword123
+      MYSQL_DATABASE: sportixbikeshop_bikefit
+      MYSQL_USER: sportixbikeshop_bikefit
+      MYSQL_PASSWORD: "@Sportix"
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      timeout: 20s
+      retries: 10
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: sportix_bikefit_app
+    restart: always
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+      - DATABASE_URL=mysql://sportixbikeshop_bikefit:@Sportix@db:3306/sportixbikeshop_bikefit
+      - GEMINI_API_KEY=YOUR_GEMINI_API_KEY
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  mysql_data:

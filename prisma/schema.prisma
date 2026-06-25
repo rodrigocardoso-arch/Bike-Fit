@@ -1,0 +1,140 @@
+// This is your Prisma schema file for MySQL production deployment.
+// Learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model Client {
+  id        String    @id @default(uuid())
+  name      String
+  cpf       String    @unique
+  phone     String
+  email     String    @unique
+  birthDate DateTime
+  notes     String?   @db.Text
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  bicycles  Bicycle[]
+  sessions  FitSession[]
+
+  @@map("clients")
+}
+
+model Bicycle {
+  id              String       @id @default(uuid())
+  clientId        String
+  brand           String
+  model           String
+  year            Int
+  size            String
+  stack           Float?
+  reach           Float?
+  stemLength      Float?
+  saddleHeight    Float?
+  saddleSetback   Float?
+  crankLength     Float?
+  handlebarWidth  Float?
+  handlebarHeight Float?
+  pedalType       String       // "Speed", "MTB", "Flat", "Outro"
+  shoeType        String       // "Speed", "MTB", "Gravel", "Flat", "Outra"
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  client          Client       @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  sessions        FitSession[]
+
+  @@map("bicycles")
+}
+
+model FitSession {
+  id              String       @id @default(uuid())
+  clientId        String
+  bicycleId       String
+  
+  // Antropometria (Stored as JSON or dedicated fields)
+  height          Float        // cm
+  weight          Float        // kg
+  inseam          Float        // cm
+  trunk           Float        // cm
+  arm             Float        // cm
+  forearm         Float?       // cm
+  shoulderWidth   Float?       // cm
+  flexibility     String       // "Baixa", "Média", "Alta"
+  modality        String       // "Speed/Road", "MTB", "Gravel", "Triathlon"
+
+  // Estado atual e final da bike
+  origSaddleHeight   Float?
+  origSaddleSetback  Float?
+  origHandlebarHeight Float?
+  origHandlebarWidth Float?
+  origStemLength     Float?
+  origCrankLength    Float?
+
+  targetSaddleHeight   Float
+  targetSaddleSetback  Float
+  targetHandlebarHeight Float
+  targetHandlebarWidth Float
+  targetStemLength     Float
+  targetCrankLength    Float
+
+  // Coordenadas detectadas (Como String/JSON para persistência)
+  landmarkCoordinates String   @db.Text
+
+  // Resultados dos ângulos calculados
+  kneeAngle       Float
+  hipAngle        Float
+  shoulderAngle   Float
+  elbowAngle      Float
+  trunkIncline    Float
+  kneeAlignment   String
+  bodySymmetry    Float
+
+  // Imagens
+  photoLateral    String?      @db.LongText
+  photoFrontal    String?      @db.LongText
+  photoRear       String?      @db.LongText
+
+  // Observações adicionais
+  fitterComments  String?      @db.Text
+  fitterSignature String?      
+  createdAt       DateTime     @default(now())
+
+  client          Client       @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  bicycle         Bicycle      @relation(fields: [bicycleId], references: [id], onDelete: Cascade)
+  recommendations Recommendation[]
+
+  @@map("fit_sessions")
+}
+
+model Recommendation {
+  id                  String     @id @default(uuid())
+  sessionId           String
+  category            String     // "selim", "guidao", "mesa", "manetes", "pedivela", "geral"
+  title               String
+  suggestedAction     String     @db.Text
+  biomechanicalReason String     @db.Text
+  impactLevel         String     // "Alto", "Médio", "Baixo"
+  priority            String     // "Crítica", "Recomendável", "Otimização"
+
+  session             FitSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@map("recommendations")
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  username  String
+  role      String
+  action    String
+  details   String   @db.Text
+  timestamp DateTime @default(now())
+
+  @@map("audit_logs")
+}

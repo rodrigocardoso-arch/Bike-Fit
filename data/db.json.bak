@@ -1,0 +1,231 @@
+{
+  "clients": [
+    {
+      "id": "cli-1",
+      "name": "Carlos Alberto Silva",
+      "cpf": "123.456.789-00",
+      "phone": "(11) 98765-4321",
+      "email": "carlos.silva@sportix.com",
+      "birthDate": "1985-04-12",
+      "notes": "Queixa-se de dores na região lombar após treinos com mais de 2 horas. Pratica Speed.",
+      "createdAt": "2026-06-16T19:53:05.791Z"
+    },
+    {
+      "id": "cli-2",
+      "name": "Mariana Costa Ferreira",
+      "cpf": "987.654.321-11",
+      "phone": "(21) 99888-7766",
+      "email": "mariana.costa@gmail.com",
+      "birthDate": "1992-09-25",
+      "notes": "Comprou uma MTB nova aro 29, deseja ajuste geral de rendimento e prevenção de lesões.",
+      "createdAt": "2026-06-16T19:53:05.791Z"
+    },
+    {
+      "id": "cli-3",
+      "name": "Roberto Mezenga",
+      "cpf": "456.123.789-22",
+      "phone": "(31) 97654-1234",
+      "email": "mezenga.roberto@outlook.com",
+      "birthDate": "1978-11-03",
+      "notes": "Ciclista de Gravel, faz passeios longos aos finais de semana. Almeja conforto.",
+      "createdAt": "2026-06-16T19:53:05.791Z"
+    }
+  ],
+  "bicycles": [
+    {
+      "id": "bike-1",
+      "clientId": "cli-1",
+      "brand": "Specialized",
+      "model": "Tarmac SL7 Comp",
+      "year": 2023,
+      "size": "54",
+      "stack": 541,
+      "reach": 384,
+      "stemLength": 100,
+      "saddleHeight": 745,
+      "saddleSetback": 65,
+      "crankLength": 172.5,
+      "handlebarWidth": 420,
+      "handlebarHeight": 910,
+      "pedalType": "Speed",
+      "shoeType": "Speed"
+    },
+    {
+      "id": "bike-2",
+      "clientId": "cli-2",
+      "brand": "Trek",
+      "model": "Supercaliber SLR 9.8",
+      "year": 2024,
+      "size": "M",
+      "stack": 595,
+      "reach": 425,
+      "stemLength": 80,
+      "saddleHeight": 690,
+      "saddleSetback": 45,
+      "crankLength": 170,
+      "handlebarWidth": 720,
+      "handlebarHeight": 1020,
+      "pedalType": "MTB",
+      "shoeType": "MTB"
+    },
+    {
+      "id": "bike-3",
+      "clientId": "cli-3",
+      "brand": "Cervélo",
+      "model": "Aspero GRX",
+      "year": 2022,
+      "size": "56",
+      "stack": 580,
+      "reach": 397,
+      "stemLength": 90,
+      "saddleHeight": 760,
+      "saddleSetback": 70,
+      "crankLength": 172.5,
+      "handlebarWidth": 440,
+      "handlebarHeight": 955,
+      "pedalType": "MTB",
+      "shoeType": "Gravel"
+    }
+  ],
+  "sessions": [
+    {
+      "id": "fit-1",
+      "clientId": "cli-1",
+      "bicycleId": "bike-1",
+      "measurements": {
+        "height": 178,
+        "weight": 79,
+        "inseam": 84.5,
+        "trunk": 63,
+        "arm": 65,
+        "forearm": 34,
+        "shoulderWidth": 42,
+        "flexibility": "Média",
+        "modality": "Speed/Road"
+      },
+      "originalBikeState": {
+        "saddleHeight": 730,
+        "saddleSetback": 55,
+        "handlebarHeight": 910,
+        "handlebarWidth": 420,
+        "stemLength": 100,
+        "crankLength": 172.5
+      },
+      "targetBikeState": {
+        "saddleHeight": 746,
+        "saddleSetback": 65,
+        "handlebarHeight": 930,
+        "handlebarWidth": 420,
+        "stemLength": 90,
+        "crankLength": 172.5
+      },
+      "landmarks": {
+        "head": {
+          "x": 420,
+          "y": 154
+        },
+        "shoulder": {
+          "x": 388,
+          "y": 177
+        },
+        "elbow": {
+          "x": 348,
+          "y": 226
+        },
+        "wrist": {
+          "x": 295,
+          "y": 265
+        },
+        "hip": {
+          "x": 486,
+          "y": 310
+        },
+        "knee": {
+          "x": 366,
+          "y": 395
+        },
+        "ankle": {
+          "x": 425,
+          "y": 490
+        },
+        "foot": {
+          "x": 390,
+          "y": 535
+        }
+      },
+      "angles": {
+        "kneeAngle": 141,
+        "hipAngle": 58,
+        "shoulderAngle": 89,
+        "elbowAngle": 18,
+        "trunkIncline": 44,
+        "kneeAlignment": "Excelente",
+        "bodySymmetry": 98
+      },
+      "photoLateral": "",
+      "photoFrontal": "",
+      "photoRear": "",
+      "recommendations": [
+        {
+          "id": "rec-1",
+          "category": "selim",
+          "title": "Elevação da Altura do Selim",
+          "suggestedAction": "Subir o selim em 16mm (de 730mm para 746mm)",
+          "biomechanicalReason": "Com base no cavalo de 84.5cm, a fórmula de Lemond calcula 746.1mm. O selim baixo atual sobrecarrega a patela anterior e reduz o aproveitamento de torque.",
+          "impactLevel": "Alto",
+          "priority": "Crítica"
+        },
+        {
+          "id": "rec-2",
+          "category": "mesa",
+          "title": "Redução do Comprimento da Mesa",
+          "suggestedAction": "Substituir a mesa atual de 100mm por uma de 90mm com inclinação positiva (+6°)",
+          "biomechanicalReason": "Aproxima o guidão do ciclista em 10mm, reduzindo a inclinação do tronco que gerava estresse patológico na coluna lombar.",
+          "impactLevel": "Médio",
+          "priority": "Recomendável"
+        }
+      ],
+      "fitterComments": "Ciclista demonstrou ótima melhora nas queixas lombares com a redução no avanço efetivo. Alongamento da cadeia posterior deve ser incentivado para melhorar flexibilidade.",
+      "fitterSignature": "Carlos de Souza - Bike Fitter Certificado",
+      "createdAt": "2026-06-15T07:53:05.791Z"
+    }
+  ],
+  "auditLogs": [
+    {
+      "id": "log-1",
+      "username": "Carlos Fitter",
+      "role": "fitter",
+      "action": "Criação de Bike Fit",
+      "details": "Realizado Bike Fit inaugural para Carlos Alberto Silva (cli-1) na Specialized Tarmac",
+      "timestamp": "2026-06-15T07:53:05.791Z"
+    },
+    {
+      "id": "log-2",
+      "username": "Admin",
+      "role": "admin",
+      "action": "Validação de Sistema",
+      "details": "Parâmetro de cálculo de Lemond verificado no motor biomecânico",
+      "timestamp": "2026-06-14T19:53:05.791Z"
+    }
+  ],
+  "fitters": [
+    {
+      "id": "fit-1",
+      "name": "Carlos Fitter",
+      "email": "carlos@sportix.com",
+      "city": "São Paulo",
+      "createdAt": "2026-06-16T20:53:16.091Z"
+    },
+    {
+      "id": "fit-2",
+      "name": "Amanda Fitter",
+      "email": "amanda@sportix.com",
+      "city": "Belo Horizonte",
+      "createdAt": "2026-06-16T20:53:16.091Z"
+    }
+  ],
+  "settings": {
+    "logoUrl": "",
+    "logoBase64": ""
+  }
+}
