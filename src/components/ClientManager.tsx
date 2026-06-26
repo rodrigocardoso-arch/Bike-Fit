@@ -19,7 +19,9 @@ import {
   FileCheck2,
   AlertCircle,
   Video,
-  Play
+  Play,
+  HelpCircle,
+  BookOpen
 } from 'lucide-react';
 import { Client } from '../types';
 
@@ -45,6 +47,7 @@ export default function ClientManager({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [selectedVideoClient, setSelectedVideoClient] = useState<Client | null>(null);
   const [playingVideoUrl, setPlayingVideoUrl] = useState<string | null>(null);
+  const [showIsquiosGuide, setShowIsquiosGuide] = useState(false);
 
   // Form states
   const [name, setName] = useState('');
@@ -506,7 +509,17 @@ export default function ClientManager({
 
                 <div className="space-y-1">
                   <div className="flex items-center justify-between">
-                    <label className="text-xs font-bold text-slate-500 uppercase">Ísquios (mm)</label>
+                    <div className="flex items-center gap-1">
+                      <label className="text-xs font-bold text-slate-500 uppercase">Ísquios (mm)</label>
+                      <button
+                        type="button"
+                        onClick={() => setShowIsquiosGuide(true)}
+                        className="text-cyan-500 hover:text-cyan-600 hover:bg-cyan-50 p-0.5 rounded-full transition-all cursor-pointer flex items-center justify-center"
+                        title="Ver ilustração e tutorial de como medir os Ísquios"
+                      >
+                        <HelpCircle className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                     <span className="text-[10px] text-cyan-600 font-bold" title="Largura dos ossos do quadril">Pelve</span>
                   </div>
                   <input
@@ -685,6 +698,168 @@ export default function ClientManager({
                 className="bg-slate-800 hover:bg-slate-750 text-white font-bold px-4 py-2 rounded-xl text-xs transition cursor-pointer"
               >
                 Concluir
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Isquios Measuring Guide Modal */}
+      {showIsquiosGuide && (
+        <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center z-55 p-4 animate-fade-in">
+          <div className="bg-slate-900 text-white rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-hidden shadow-2xl flex flex-col border border-slate-800">
+            {/* Modal Header */}
+            <div className="bg-slate-950 p-5 border-b border-slate-800 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <BookOpen className="w-5 h-5 text-cyan-400" />
+                <h3 className="font-bold text-white text-base">
+                  Guia Prático: Como Medir os Ísquios
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowIsquiosGuide(false)}
+                className="text-slate-400 hover:text-white transition p-1.5 rounded-lg hover:bg-slate-800"
+                title="Fechar guia"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Modal Body */}
+            <div className="p-6 space-y-6 overflow-y-auto">
+              <div className="bg-cyan-950/30 border border-cyan-500/20 p-4 rounded-xl text-slate-300 text-xs leading-relaxed space-y-2">
+                <p>
+                  Os <strong>Ísquios (ossos de sentar)</strong> são as partes inferiores da pelve que devem suportar a maior parte do peso do corpo ao sentar no selim.
+                </p>
+                <p>
+                  Ajustar a bicicleta usando a distância precisa entre os ísquios garante que o selim ofereça o suporte necessário para os ossos, <strong>evitando a compressão de tecidos moles (artérias e nervos perineais)</strong>, o que previne formigamento, dormência e lesões a longo prazo.
+                </p>
+              </div>
+
+              {/* Illustrations section */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <span className="text-[10px] font-extrabold text-cyan-400 uppercase tracking-widest block">1. Anatomia do Apoio</span>
+                  <div className="flex justify-center">
+                    <svg viewBox="0 0 200 120" className="w-full h-28 text-slate-400 bg-slate-950 rounded-xl p-2 border border-slate-800">
+                      <path d="M 40,30 Q 70,20 100,45 Q 130,20 160,30 Q 180,50 170,75 Q 150,95 140,85 Q 130,75 100,75 Q 70,75 60,85 Q 50,95 30,75 Q 20,50 40,30 Z" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" opacity="0.3" />
+                      <circle cx="75" cy="78" r="7" fill="#06b6d4" className="animate-pulse" />
+                      <circle cx="125" cy="78" r="7" fill="#06b6d4" className="animate-pulse" />
+                      <line x1="75" y1="78" x2="125" y2="78" stroke="#06b6d4" strokeWidth="2" strokeDasharray="3,3" />
+                      <text x="100" y="72" fill="#06b6d4" fontSize="9" fontWeight="bold" textAnchor="middle" className="font-mono">
+                        Distância (ex: 120 mm)
+                      </text>
+                      <text x="100" y="105" fill="#94a3b8" fontSize="8" textAnchor="middle">
+                        Ossos Isquiáticos (Apoio no Selim)
+                      </text>
+                    </svg>
+                  </div>
+                  <p className="text-[10px] text-slate-400 leading-normal">
+                    Dois pontos principais suportam a carga. Selins muito estreitos fazem com que os ossos caiam para os lados, gerando pressão excessiva no períneo.
+                  </p>
+                </div>
+
+                <div className="space-y-2">
+                  <span className="text-[10px] font-extrabold text-amber-400 uppercase tracking-widest block">2. Método de Teste de Pressão</span>
+                  <div className="flex justify-center">
+                    <svg viewBox="0 0 200 120" className="w-full h-28 text-slate-400 bg-slate-950 rounded-xl p-2 border border-slate-800">
+                      <rect x="20" y="25" width="160" height="70" rx="6" fill="#1e293b" stroke="#475569" strokeWidth="1" />
+                      <path d="M 25,25 L 25,95 M 35,25 L 35,95 M 45,25 L 45,95 M 55,25 L 55,95 M 65,25 L 65,95 M 75,25 L 75,95 M 85,25 L 85,95 M 95,25 L 95,95 M 105,25 L 105,95 M 115,25 L 115,95 M 125,25 L 125,95 M 135,25 L 135,95 M 145,25 L 145,95 M 155,25 L 155,95 M 165,25 L 165,95 M 175,25 L 175,95" stroke="#334155" strokeWidth="1" opacity="0.3" />
+                      <ellipse cx="75" cy="60" rx="14" ry="10" fill="#020617" opacity="0.6" stroke="#475569" strokeWidth="1" />
+                      <ellipse cx="125" cy="60" rx="14" ry="10" fill="#020617" opacity="0.6" stroke="#475569" strokeWidth="1" />
+                      <circle cx="75" cy="60" r="2.5" fill="#ef4444" />
+                      <circle cx="125" cy="60" r="2.5" fill="#ef4444" />
+                      <line x1="75" y1="60" x2="125" y2="60" stroke="#ef4444" strokeWidth="1.5" />
+                      <path d="M 75,60 L 80,57 M 75,60 L 80,63" stroke="#ef4444" strokeWidth="1.5" />
+                      <path d="M 125,60 L 120,57 M 125,60 L 120,63" stroke="#ef4444" strokeWidth="1.5" />
+                      <text x="100" y="53" fill="#ef4444" fontSize="8" fontWeight="bold" textAnchor="middle" className="font-mono">
+                        Medir Centros
+                      </text>
+                      <text x="100" y="108" fill="#94a3b8" fontSize="8" textAnchor="middle">
+                        Impressões no Papelão Ondulado
+                      </text>
+                    </svg>
+                  </div>
+                  <p className="text-[10px] text-slate-400 leading-normal">
+                    O teste caseiro ou de oficina com papelão ondulado espesso produz marcas nítidas onde os ossos exerceram maior pressão.
+                  </p>
+                </div>
+              </div>
+
+              {/* Steps details list */}
+              <div className="space-y-3 pt-2">
+                <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider block border-b border-slate-800 pb-1">Passo a Passo para Execução</span>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs text-slate-300">
+                  <div className="flex gap-2.5">
+                    <span className="w-5 h-5 rounded-full bg-cyan-900/60 border border-cyan-500/30 flex items-center justify-center font-bold text-[10px] text-cyan-400 shrink-0">1</span>
+                    <p><strong className="text-white">Posicione o papelão:</strong> Coloque um pedaço limpo de papelão ondulado grosso em um banco duro e plano. Evite superfícies acolchoadas.</p>
+                  </div>
+                  <div className="flex gap-2.5">
+                    <span className="w-5 h-5 rounded-full bg-cyan-900/60 border border-cyan-500/30 flex items-center justify-center font-bold text-[10px] text-cyan-400 shrink-0">2</span>
+                    <p><strong className="text-white">Sente com pressão:</strong> Sente-se no papelão e apoie os pés num degrau para inclinar o tronco a 60°, imitando a bike. Puxe-se para baixo aplicando carga.</p>
+                  </div>
+                  <div className="flex gap-2.5">
+                    <span className="w-5 h-5 rounded-full bg-cyan-900/60 border border-cyan-500/30 flex items-center justify-center font-bold text-[10px] text-cyan-400 shrink-0">3</span>
+                    <p><strong className="text-white">Marque as cavidades:</strong> Levante-se. Esfregue levemente a lateral de um giz ou lápis deitado nas duas maiores marcas circulares de afundamento.</p>
+                  </div>
+                  <div className="flex gap-2.5">
+                    <span className="w-5 h-5 rounded-full bg-cyan-900/60 border border-cyan-500/30 flex items-center justify-center font-bold text-[10px] text-cyan-400 shrink-0">4</span>
+                    <p><strong className="text-white">Meça os centros:</strong> Com uma régua comum, tire a distância entre os pontos mais profundos de cada círculo em milímetros (mm). Ex: 118mm.</p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Saddle matching guide */}
+              <div className="bg-slate-950 p-4 rounded-xl border border-slate-800 space-y-2.5">
+                <span className="text-[10px] font-extrabold text-indigo-400 uppercase tracking-widest block">Conversão para Tamanho de Selim</span>
+                <p className="text-[11px] text-slate-400">
+                  De forma geral, a largura do selim deve ser a largura dos ísquios acrescida de uma folga dependendo do estilo de pilotagem (postura):
+                </p>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-[10px] text-left text-slate-300">
+                    <thead>
+                      <tr className="border-b border-slate-800 text-slate-450 uppercase font-mono text-[9px]">
+                        <th className="py-1 px-2 font-bold">Estilo / Postura</th>
+                        <th className="py-1 px-2 font-bold">Fórmula de Acréscimo</th>
+                        <th className="py-1 px-2 font-bold text-right">Exemplo (Ísquios de 120mm)</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-900">
+                      <tr>
+                        <td className="py-2 px-2 font-semibold text-white">Triathlon / Contra-Relógio (Aerodinâmica)</td>
+                        <td className="py-2 px-2">+ 15 mm</td>
+                        <td className="py-2 px-2 text-right text-cyan-400 font-mono font-bold">Selim de ~135 mm</td>
+                      </tr>
+                      <tr>
+                        <td className="py-2 px-2 font-semibold text-white">Estrada / Road (Esportiva agressiva)</td>
+                        <td className="py-2 px-2">+ 20 mm a +25 mm</td>
+                        <td className="py-2 px-2 text-right text-cyan-400 font-mono font-bold">Selim de ~140 mm a ~145 mm</td>
+                      </tr>
+                      <tr>
+                        <td className="py-2 px-2 font-semibold text-white">MTB / Gravel (Moderadamente ereta)</td>
+                        <td className="py-2 px-2">+ 25 mm a +30 mm</td>
+                        <td className="py-2 px-2 text-right text-cyan-400 font-mono font-bold">Selim de ~145 mm a ~150 mm</td>
+                      </tr>
+                      <tr>
+                        <td className="py-2 px-2 font-semibold text-white">Lazer / Urbano (Piloto totalmente ereto)</td>
+                        <td className="py-2 px-2">+ 30 mm a +40 mm</td>
+                        <td className="py-2 px-2 text-right text-cyan-400 font-mono font-bold">Selim de ~150 mm a ~160 mm</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+
+            {/* Modal Footer */}
+            <div className="p-4 bg-slate-950 border-t border-slate-800 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setShowIsquiosGuide(false)}
+                className="bg-cyan-500 hover:bg-cyan-600 text-slate-950 font-extrabold px-5 py-2.5 rounded-xl text-xs transition cursor-pointer"
+              >
+                Entendi
               </button>
             </div>
           </div>

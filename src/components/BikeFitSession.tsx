@@ -21,9 +21,15 @@ import {
   AlertCircle,
   Save,
   Check,
+  RotateCcw,
   Video,
   Smartphone,
-  QrCode
+  QrCode,
+  Volume2,
+  VolumeX,
+  Play,
+  Pause,
+  Square
 } from 'lucide-react';
 import { Client, Bicycle, JointLandmarks, AngleCalculations, FitRecommendation, FitSession } from '../types';
 
@@ -39,6 +45,8 @@ import authArmImg from '../assets/images/anthropometry_arm_1781804415954.jpg';
 import authForearmImg from '../assets/images/anthropometry_forearm_1781804426803.jpg';
 // @ts-ignore
 import authShoulderImg from '../assets/images/anthropometry_shoulder_1781804437587.jpg';
+// @ts-ignore
+import sportixModelBoy from '../assets/images/sportix_model_boy.png';
 
 interface BiometryHelperProps {
   title: string;
@@ -100,10 +108,144 @@ export default function BikeFitSession({
 }: BikeFitSessionProps) {
   const [currentStep, setCurrentStep] = useState<1 | 2 | 3 | 4>(1);
   const [step2View, setStep2View] = useState<'static' | 'dynamic' | 'comparison'>('static');
+  const [analysisPhase, setAnalysisPhase] = useState<'antes' | 'depois'>('antes');
+
+  // VOICE NARRATION STATE & ENGINE
+  const [voiceEnabled, setVoiceEnabled] = useState<boolean>(true);
+  const [isPlayingVoice, setIsPlayingVoice] = useState<boolean>(false);
+  const [isVoicePaused, setIsVoicePaused] = useState<boolean>(false);
+
+  const narrations = [
+    "Nesta primeira etapa, selecione o atleta e a bicicleta dele nos campos à esquerda. Se houver queixas adicionais ou dores frequentes, registre-as no prontuário. Em seguida, preencha os dados antropométricos no formulário à direita: a altura total, o peso, a altura do cavalo, o comprimento do tronco e do braço. Esses dados guiarão as equações biomecânicas e nossa inteligência artificial para sugerir as correções ideais. Quando terminar, clique em 'Prosseguir para Visão I.A.' no canto inferior.",
+    "Nesta segunda etapa, realizamos a goniometria em movimento ou estática. Você pode utilizar a câmera local do computador ou escanear o QR Code para conectar a câmera do seu celular em tempo real. Capture ou carregue fotos do ciclista pedalando em três posições do pedal: no ponto morto inferior, na horizontal e no ponto morto superior. Arraste os pontos anatômicos coloridos sobre as articulações para calibrar os ângulos de joelho, quadril, ombro e inclinação do tronco, garantindo a máxima precisão antes de prosseguir.",
+    "Nesta terceira etapa, nossa inteligência artificial compila os dados e exibe as recomendações técnicas exatas de ajuste para a bicicleta. Veja as correções sugeridas para a altura e recuo do selim, comprimento da mesa, largura do guidão e pedivela. Você pode clicar no botão azul para consultar a Inteligência Artificial Gemini para um diagnóstico biomecânico personalizado e detalhado. Adicione seus comentários profissionais no campo abaixo e assine o laudo antes de finalizar.",
+    "Parabéns, a sessão de ajuste do ciclista está concluída! Nesta tela final, você pode visualizar o laudo técnico completo, com o antes e depois detalhado e todas as recomendações de ajuste. Você pode assinar digitalmente o documento, salvar a sessão de forma definitiva no sistema e gerar um relatório profissional em formato PDF para enviar por WhatsApp ou e-mail para seu cliente."
+  ];
+
+  const getCurrentNarration = (): string => {
+    if (currentStep === 2) {
+      if (step2View === 'comparison') {
+        return "Nesta visão comparativa de antes e depois, podemos comprovar cientificamente a evolução biomecânica do atleta. Com os novos ajustes, corrigimos o alinhamento das articulações em todas as posições da pedalada. O ajuste de joelho agora se encontra na faixa ideal de conforto, reduzindo drasticamente a sobrecarga patelar e prevenindo dores e lesões. A nova inclinação do tronco e o ângulo do cotovelo proporcionam uma distribuição de peso perfeitamente equilibrada entre o selim e o guidão, eliminando a tensão na lombar e o formigamento nas mãos. Isso garante que o ciclista possa pedalar com o máximo de potência, eficiência muscular e absoluto conforto em pedaladas de qualquer distância!";
+      }
+      if (analysisPhase === 'depois') {
+        return "Agora na etapa do Depois, realize fisicamente as correções recomendadas na bicicleta do ciclista, como ajustar a altura do selim ou o avanço da mesa. Em seguida, peça para o cliente subir na bicicleta novamente para pedalar um pouco e se adaptar. Tire novas fotos pós-ajuste nas três posições do pedal. Depois, arraste os marcadores biomecânicos para verificar e comprovar os novos ângulos ideais de conforto e desempenho!";
+      }
+    }
+    return narrations[currentStep - 1] || "";
+  };
+
+  const speakText = (text: string) => {
+    if (!('speechSynthesis' in window)) return;
+    
+    // Stop any ongoing speech
+    window.speechSynthesis.cancel();
+    
+    if (!voiceEnabled) {
+      setIsPlayingVoice(false);
+      setIsVoicePaused(false);
+      return;
+    }
+    
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = 'pt-BR';
+    
+    // Try to find the absolute best, most natural pt-BR voice
+    const voices = window.speechSynthesis.getVoices();
+    
+    // Prioritize natural/neural voices, then Google Online voices, then standard high-quality OS voices
+    const ptBRVoices = voices.filter(v => {
+      const locale = v.lang.toLowerCase().replace('_', '-');
+      return locale === 'pt-br' || locale.startsWith('pt-br');
+    });
+
+    const sortedVoices = [...ptBRVoices].sort((a, b) => {
+      const aName = a.name.toLowerCase();
+      const bName = b.name.toLowerCase();
+      
+      // Rank 1: Neural / Natural Microsoft voices
+      const aNatural = aName.includes('natural') || aName.includes('neural');
+      const bNatural = bName.includes('natural') || bName.includes('neural');
+      if (aNatural && !bNatural) return -1;
+      if (!aNatural && bNatural) return 1;
+
+      // Rank 2: Google Online voices
+      const aGoogle = aName.includes('google');
+      const bGoogle = bName.includes('google');
+      if (aGoogle && !bGoogle) return -1;
+      if (!aGoogle && bGoogle) return 1;
+
+      // Rank 3: Apple premium voices (Luciana, Joana, Felipe)
+      const aPremium = aName.includes('luciana') || aName.includes('joana') || aName.includes('felipe') || aName.includes('daniel');
+      const bPremium = bName.includes('luciana') || bName.includes('joana') || bName.includes('felipe') || bName.includes('daniel');
+      if (aPremium && !bPremium) return -1;
+      if (!aPremium && bPremium) return 1;
+
+      return 0;
+    });
+
+    const ptVoice = sortedVoices[0] || voices.find(v => v.lang.toLowerCase().startsWith('pt'));
+    if (ptVoice) {
+      utterance.voice = ptVoice;
+    }
+    
+    // A calmer, slightly slower speed (0.95 - 0.98) feels much less rushed and more empathetic/friendly
+    utterance.rate = 0.96; 
+    // A slightly elevated pitch (1.02) makes the speaker sound warmer and more approachable
+    utterance.pitch = 1.02;
+    
+    utterance.onstart = () => {
+      setIsPlayingVoice(true);
+      setIsVoicePaused(false);
+    };
+    utterance.onend = () => {
+      setIsPlayingVoice(false);
+      setIsVoicePaused(false);
+    };
+    utterance.onerror = () => {
+      setIsPlayingVoice(false);
+      setIsVoicePaused(false);
+    };
+    
+    window.speechSynthesis.speak(utterance);
+  };
+
+  const pauseSpeech = () => {
+    if (!('speechSynthesis' in window)) return;
+    window.speechSynthesis.pause();
+    setIsVoicePaused(true);
+  };
+
+  const resumeSpeech = () => {
+    if (!('speechSynthesis' in window)) return;
+    window.speechSynthesis.resume();
+    setIsVoicePaused(false);
+  };
+
+  const stopSpeech = () => {
+    if (!('speechSynthesis' in window)) return;
+    window.speechSynthesis.cancel();
+    setIsPlayingVoice(false);
+    setIsVoicePaused(false);
+  };
+
+  // Stop speech when step/phase/view changes (no auto-start, only on Play button click)
+  useEffect(() => {
+    stopSpeech();
+  }, [currentStep, analysisPhase, step2View]);
+
+  // Clean up on unmount
+  useEffect(() => {
+    return () => {
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+    };
+  }, []);
 
   // Interactive 3D Simulator & Video Overlay hooks
   const [pedalingAngle, setPedalingAngle] = useState(0);
   const [isSimulating, setIsSimulating] = useState(true);
+  const [simulatorMode, setSimulatorMode] = useState<'math' | 'custom'>('custom');
   const [simulationCadence, setSimulationCadence] = useState(70); // RPM
   const [simSaddleHeight, setSimSaddleHeight] = useState(74); // cm
   const [simSaddleSetback, setSimSaddleSetback] = useState(6); // cm
@@ -112,6 +254,20 @@ export default function BikeFitSession({
   const videoRef = useRef<HTMLVideoElement>(null);
   const remoteImgRef = useRef<HTMLImageElement>(null);
   const [cameraError, setCameraError] = useState('');
+
+  // Dynamic Simulator alignment and synchronization states
+  const [overlayScale, setOverlayScale] = useState<number>(1.0);
+  const [overlayX, setOverlayX] = useState<number>(0);
+  const [overlayY, setOverlayY] = useState<number>(0);
+  const [isCalibrating, setIsCalibrating] = useState<boolean>(false);
+  const [laserPosition, setLaserPosition] = useState<number>(0);
+  const [autoSyncCadence, setAutoSyncCadence] = useState<boolean>(true);
+
+  // Saved alignment states for user-defined configuration
+  const [savedOverlayScale, setSavedOverlayScale] = useState<number | null>(null);
+  const [savedOverlayX, setSavedOverlayX] = useState<number | null>(null);
+  const [savedOverlayY, setSavedOverlayY] = useState<number | null>(null);
+  const [showSavedFeedback, setShowSavedFeedback] = useState<boolean>(false);
 
   // Selection state
   const [selectedClientId, setSelectedClientId] = useState(activeClientId || '');
@@ -160,6 +316,28 @@ export default function BikeFitSession({
   const [isUploadingVideo, setIsUploadingVideo] = useState(false);
   const [videoUploadSuccess, setVideoUploadSuccess] = useState(false);
   const [uploadErrorMsg, setUploadErrorMsg] = useState('');
+  const [attachedVideoUrlAntes, setAttachedVideoUrlAntes] = useState<string>('');
+  const [attachedVideoUrlDepois, setAttachedVideoUrlDepois] = useState<string>('');
+
+  const attachedVideoUrl = useMemo(() => {
+    return analysisPhase === 'antes' ? attachedVideoUrlAntes : attachedVideoUrlDepois;
+  }, [analysisPhase, attachedVideoUrlAntes, attachedVideoUrlDepois]);
+
+  const setAttachedVideoUrl = React.useCallback((val: string | ((prev: string) => string)) => {
+    if (analysisPhase === 'antes') {
+      if (typeof val === 'function') {
+        setAttachedVideoUrlAntes(prev => (val as Function)(prev));
+      } else {
+        setAttachedVideoUrlAntes(val);
+      }
+    } else {
+      if (typeof val === 'function') {
+        setAttachedVideoUrlDepois(prev => (val as Function)(prev));
+      } else {
+        setAttachedVideoUrlDepois(val);
+      }
+    }
+  }, [analysisPhase]);
 
   // Remote Smartphone QR Camera states
   const [isRemoteCameraActive, setIsRemoteCameraActive] = useState(false);
@@ -239,11 +417,14 @@ export default function BikeFitSession({
         // Draws exactly the dynamic movement of hip, knee, and ankle
         try {
           const rad = pedalingAngle * Math.PI / 180;
-          const hipX = 230 - simSaddleSetback * 1.5;
-          const hipY = 240 - simSaddleHeight * 1.6;
-
-          const bbX = 200;
+          const bbX = 216;
           const bbY = 220;
+
+          const hipY = bbY + 20 - simSaddleHeight * 1.6;
+          const verticalHeight = bbY - hipY;
+          const seatTubeAngleRad = 73 * Math.PI / 180; // 73 degrees realistic seat tube angle
+          const setbackFromAngle = verticalHeight / Math.tan(seatTubeAngleRad);
+          const hipX = bbX + setbackFromAngle + simSaddleSetback * 1.6;
 
           const isMtb = modality === 'MTB';
           const crankRadius = 35 + (simCrankLength - 170) * 1.5;
@@ -258,9 +439,10 @@ export default function BikeFitSession({
           const kneeX = (hipX + ankleX) / 2 - 28 * Math.sin(rad - 0.1);
           const kneeY = (hipY + ankleY) / 2 - 10;
 
-          const headX = isMtb ? 198 : 195;
+          // Shift head and shoulder slightly back to match the realistic saddle setback
+          const headX = isMtb ? 213 : 210;
           const headY = isMtb ? 65 : 70;
-          const shX = isMtb ? 186 : 185;
+          const shX = isMtb ? 201 : 200;
           const shY = isMtb ? 85 : 90;
           const wrX = isMtb ? 124 : 140;
           const wrY = isMtb ? 128 : 155;
@@ -277,29 +459,38 @@ export default function BikeFitSession({
             ctx.scale(-1, 1);
           }
 
-          // Static Bike Frame lines
+          // Static Bike Frame lines (Proportional geometry matching SVG)
           ctx.lineWidth = 1.5;
           ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
+
+          const seatCollarMultiplier = isMtb ? 0.60 : 0.70;
+          const seatPostTopX = hipX;
+          const seatPostTopY = hipY + 12;
+          const seatCollarX = bbX + (seatPostTopX - bbX) * seatCollarMultiplier;
+          const seatCollarY = bbY + (seatPostTopY - bbY) * seatCollarMultiplier;
+
           ctx.beginPath();
-          // Rear stay to hub
-          ctx.moveTo(270, 220);
-          ctx.lineTo(200, 220); // BB
-          ctx.lineTo(250, 160); // seat junction
-          ctx.lineTo(270, 220);
+          // Rear stay (Seatstay)
+          ctx.moveTo(300, 220);
+          ctx.lineTo(seatCollarX, seatCollarY);
+          // Chainstay
+          ctx.moveTo(300, 220);
+          ctx.lineTo(bbX, bbY);
           ctx.stroke();
 
           // Main triangle
           ctx.beginPath();
-          ctx.moveTo(200, 220); // BB
-          ctx.lineTo(hipX, hipY + 12); // Seatpost collar
-          ctx.lineTo(135, 135); // Headtube top
-          ctx.lineTo(200, 220); // BB
+          ctx.moveTo(bbX, bbY); // BB
+          ctx.lineTo(seatCollarX, seatCollarY); // Seattube
+          ctx.lineTo(135, 135); // Toptube
+          ctx.lineTo(130, 155); // Headtube
+          ctx.lineTo(bbX, bbY); // Downtube
           ctx.stroke();
 
           // Front Fork
           ctx.beginPath();
-          ctx.moveTo(135, 135);
-          ctx.lineTo(115, 220); // front hub
+          ctx.moveTo(130, 155);
+          ctx.lineTo(100, 220); // front hub
           ctx.stroke();
 
           // Draw neon dynamic skeleton!
@@ -457,6 +648,11 @@ export default function BikeFitSession({
     setUploadErrorMsg('');
     
     try {
+      // Instantly set local URL for background preview
+      const localUrl = URL.createObjectURL(blob);
+      setAttachedVideoUrl(localUrl);
+      setVirtualCamera(false); // Stop webcam if active
+      
       const reader = new FileReader();
       reader.readAsDataURL(blob);
       reader.onloadend = async () => {
@@ -514,6 +710,11 @@ export default function BikeFitSession({
     setVideoUploadSuccess(false);
     
     try {
+      // Instantly set local URL for background preview
+      const localUrl = URL.createObjectURL(file);
+      setAttachedVideoUrl(localUrl);
+      setVirtualCamera(false); // Stop webcam if active
+      
       const reader = new FileReader();
       reader.readAsDataURL(file);
       reader.onloadend = async () => {
@@ -617,6 +818,18 @@ export default function BikeFitSession({
     return clients.find(c => c.id === selectedClientId);
   }, [clients, selectedClientId]);
 
+  // Load client's latest video on change
+  useEffect(() => {
+    if (activeClient?.videos && activeClient.videos.length > 0) {
+      const latestVideo = activeClient.videos[activeClient.videos.length - 1];
+      setAttachedVideoUrlAntes(latestVideo.url);
+      setAttachedVideoUrlDepois(latestVideo.url);
+    } else {
+      setAttachedVideoUrlAntes('');
+      setAttachedVideoUrlDepois('');
+    }
+  }, [activeClient]);
+
   const recommendedSaddleWidth = useMemo(() => {
     if (!activeClient?.sitBonesDistance) return undefined;
     const isquios = activeClient.sitBonesDistance;
@@ -633,7 +846,6 @@ export default function BikeFitSession({
 
   // Step 2: Image Analysis (Camera/Coordinates) - Multi-position and Before/After tracking
   const [currentPedalPos, setCurrentPedalPos] = useState<'baixo' | 'horizontal' | 'cima'>('baixo');
-  const [analysisPhase, setAnalysisPhase] = useState<'antes' | 'depois'>('antes');
 
   const [photoBaixoAntes, setPhotoBaixoAntes] = useState<string>('');
   const [photoBaixoDepois, setPhotoBaixoDepois] = useState<string>('');
@@ -786,6 +998,72 @@ export default function BikeFitSession({
     return Math.round((Math.acos(cosVal) * 180) / Math.PI);
   };
 
+  const getInterpolatedPoints = (angle: number) => {
+    const ptsCima = analysisPhase === 'antes' ? landmarksCimaAntes : landmarksCimaDepois;
+    const ptsHoriz = analysisPhase === 'antes' ? landmarksHorizontalAntes : landmarksHorizontalDepois;
+    const ptsBaixo = analysisPhase === 'antes' ? landmarksBaixoAntes : landmarksBaixoDepois;
+
+    const keys: LandmarkKey[] = ['head', 'shoulder', 'elbow', 'wrist', 'hip', 'knee', 'ankle', 'foot'];
+    const interpolated: JointLandmarks = {} as JointLandmarks;
+
+    // Normalize angle to [0, 360)
+    const normalized = (angle % 360 + 360) % 360;
+
+    let t = 0;
+    let p1: JointLandmarks;
+    let p2: JointLandmarks;
+
+    if (normalized >= 0 && normalized <= 90) {
+      t = normalized / 90;
+      p1 = ptsCima;
+      p2 = ptsHoriz;
+    } else if (normalized > 90 && normalized <= 180) {
+      t = (normalized - 90) / 90;
+      p1 = ptsHoriz;
+      p2 = ptsBaixo;
+    } else if (normalized > 180 && normalized <= 270) {
+      t = (normalized - 180) / 90;
+      p1 = ptsBaixo;
+      p2 = ptsHoriz;
+    } else {
+      t = (normalized - 270) / 90;
+      p1 = ptsHoriz;
+      p2 = ptsCima;
+    }
+
+    keys.forEach((key) => {
+      const pt1 = p1[key] || { x: 200, y: 150 };
+      const pt2 = p2[key] || { x: 200, y: 150 };
+      interpolated[key] = {
+        x: Math.round(pt1.x * (1 - t) + pt2.x * t),
+        y: Math.round(pt1.y * (1 - t) + pt2.y * t),
+      };
+    });
+
+    return interpolated;
+  };
+
+  const handlePedalPositionSelect = (pos: 'baixo' | 'horizontal' | 'cima') => {
+    setCurrentPedalPos(pos);
+    setIsSimulating(false);
+    
+    let angle = 180;
+    let fraction = 0.5;
+    if (pos === 'cima') {
+      angle = 0;
+      fraction = 0;
+    } else if (pos === 'horizontal') {
+      angle = 90;
+      fraction = 0.25;
+    }
+    
+    setPedalingAngle(angle);
+    
+    if (videoRef.current && isFinite(videoRef.current.duration)) {
+      videoRef.current.currentTime = videoRef.current.duration * fraction;
+    }
+  };
+
   const runCalculationOfAngles = (pts: JointLandmarks): AngleCalculations => {
     let kneeAngle = getAngle3Points(pts.hip, pts.knee, pts.ankle);
     if (kneeAngle < 90) kneeAngle = 180 - kneeAngle;
@@ -848,6 +1126,17 @@ export default function BikeFitSession({
     };
   }, [isSimulating, currentStep, step2View, simulationCadence]);
 
+  // Synchronize video play/pause with simulation state
+  useEffect(() => {
+    if (currentStep === 2 && step2View === 'dynamic' && videoRef.current) {
+      if (isSimulating) {
+        videoRef.current.play().catch(() => {});
+      } else {
+        videoRef.current.pause();
+      }
+    }
+  }, [isSimulating, currentStep, step2View, attachedVideoUrl]);
+
   // Video capture for virtual overlay
   useEffect(() => {
     let stream: MediaStream | null = null;
@@ -875,8 +1164,175 @@ export default function BikeFitSession({
     };
   }, [virtualCamera, step2View, currentStep]);
 
+  // Auto Calibration solver comparing default SVG points to user-placed landmarks
+  const autoCalibrateOverlay = () => {
+    setIsCalibrating(true);
+    setTimeout(() => {
+      // Use active user-dragged landmarks based on selected analysis phase
+      const activePts = analysisPhase === 'antes' ? landmarksBaixoAntes : landmarksBaixoDepois;
+      
+      // Default SVG values
+      const bbX = 216;
+      const bbY = 220;
+      const defaultSvgHipY = bbY + 20 - simSaddleHeight * 1.6;
+      const verticalHeight = bbY - defaultSvgHipY;
+      const seatTubeAngleRad = 73 * Math.PI / 180;
+      const setbackFromAngle = verticalHeight / Math.tan(seatTubeAngleRad);
+      const defaultSvgHipX = bbX + setbackFromAngle + simSaddleSetback * 1.6;
+      
+      // Calculate user leg height and arm length
+      const userLegHeight = Math.abs(activePts.hip.y - activePts.ankle.y) || 120;
+      const svgLegHeight = 125; // 255 (spindle center + crank) - 130 (hip)
+      
+      // Calculate scale
+      let calculatedScale = userLegHeight / svgLegHeight;
+      calculatedScale = Math.max(0.6, Math.min(1.8, calculatedScale));
+      
+      // Calculate X and Y offsets so hips align perfectly
+      const isLeft = riderDirection === 'left';
+      const alignedSvgHipX = isLeft ? defaultSvgHipX : (400 - defaultSvgHipX);
+      
+      const calculatedX = activePts.hip.x - (alignedSvgHipX * calculatedScale);
+      const calculatedY = activePts.hip.y - (defaultSvgHipY * calculatedScale);
+      
+      setOverlayScale(calculatedScale);
+      setOverlayX(calculatedX);
+      setOverlayY(calculatedY);
+      setIsCalibrating(false);
+    }, 1200);
+  };
+
+  // Save current dynamic overlay scale & position alignment
+  const saveAlignmentSettings = () => {
+    setSavedOverlayScale(overlayScale);
+    setSavedOverlayX(overlayX);
+    setSavedOverlayY(overlayY);
+    setShowSavedFeedback(true);
+    setTimeout(() => {
+      setShowSavedFeedback(false);
+    }, 2000);
+  };
+
+  // Restore previously saved dynamic overlay scale & position alignment
+  const restoreAlignmentSettings = () => {
+    if (savedOverlayScale !== null && savedOverlayX !== null && savedOverlayY !== null) {
+      setOverlayScale(savedOverlayScale);
+      setOverlayX(savedOverlayX);
+      setOverlayY(savedOverlayY);
+    }
+  };
+
+  // Run auto calibration automatically when video loads
+  useEffect(() => {
+    if (attachedVideoUrl && currentStep === 2 && step2View === 'dynamic') {
+      const activePts = analysisPhase === 'antes' ? landmarksBaixoAntes : landmarksBaixoDepois;
+      const bbX = 216;
+      const bbY = 220;
+      const defaultSvgHipY = bbY + 20 - simSaddleHeight * 1.6;
+      const verticalHeight = bbY - defaultSvgHipY;
+      const seatTubeAngleRad = 73 * Math.PI / 180;
+      const setbackFromAngle = verticalHeight / Math.tan(seatTubeAngleRad);
+      const defaultSvgHipX = bbX + setbackFromAngle + simSaddleSetback * 1.6;
+      const userLegHeight = Math.abs(activePts.hip.y - activePts.ankle.y) || 120;
+      const svgLegHeight = 125;
+      let calculatedScale = userLegHeight / svgLegHeight;
+      calculatedScale = Math.max(0.6, Math.min(1.8, calculatedScale));
+      const isLeft = riderDirection === 'left';
+      const alignedSvgHipX = isLeft ? defaultSvgHipX : (400 - defaultSvgHipX);
+      const calculatedX = activePts.hip.x - (alignedSvgHipX * calculatedScale);
+      const calculatedY = activePts.hip.y - (defaultSvgHipY * calculatedScale);
+      setOverlayScale(calculatedScale);
+      setOverlayX(calculatedX);
+      setOverlayY(calculatedY);
+    }
+  }, [attachedVideoUrl, currentStep, step2View, riderDirection, landmarksBaixoAntes, landmarksBaixoDepois, analysisPhase, simSaddleSetback, simSaddleHeight]);
+
+  // Calibration scanning laser movement simulation
+  useEffect(() => {
+    if (!isCalibrating) return;
+    let dir = 1;
+    const interval = setInterval(() => {
+      setLaserPosition(prev => {
+        if (prev >= 100) dir = -1;
+        if (prev <= 0) dir = 1;
+        return prev + dir * 5;
+      });
+    }, 40);
+    return () => clearInterval(interval);
+  }, [isCalibrating]);
+
+  // Motion detection for automatic cadence synchronization
+  useEffect(() => {
+    if (!attachedVideoUrl || !autoSyncCadence || step2View !== 'dynamic' || currentStep !== 2) {
+      return;
+    }
+
+    const video = videoRef.current;
+    if (!video) return;
+
+    const canvas = document.createElement('canvas');
+    canvas.width = 40;
+    canvas.height = 40;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    let previousFrameData: Uint8ClampedArray | null = null;
+    let lastPeakTime = 0;
+    let peaks: number[] = [];
+    let intervalId: any;
+
+    const analyzeFrame = () => {
+      if (video.paused || video.ended) return;
+
+      try {
+        ctx.drawImage(video, 180, 200, 40, 40, 0, 0, 40, 40);
+        const frame = ctx.getImageData(0, 0, 40, 40);
+        const data = frame.data;
+
+        if (previousFrameData) {
+          let diffSum = 0;
+          for (let i = 0; i < data.length; i += 4) {
+            const prevGrey = (previousFrameData[i] + previousFrameData[i+1] + previousFrameData[i+2]) / 3;
+            const currGrey = (data[i] + data[i+1] + data[i+2]) / 3;
+            diffSum += Math.abs(currGrey - prevGrey);
+          }
+
+          const averageDiff = diffSum / (40 * 40);
+          const threshold = 6;
+          if (averageDiff > threshold) {
+            const now = Date.now();
+            if (now - lastPeakTime > 500 && now - lastPeakTime < 1500) {
+              const timeDiff = (now - lastPeakTime) / 1000;
+              lastPeakTime = now;
+              const computedRpm = Math.round(60 / timeDiff);
+              if (computedRpm >= 50 && computedRpm <= 110) {
+                peaks.push(computedRpm);
+                if (peaks.length > 3) peaks.shift();
+                const averageRpm = Math.round(peaks.reduce((a, b) => a + b, 0) / peaks.length);
+                setSimulationCadence(averageRpm);
+              }
+            } else if (now - lastPeakTime >= 1500 || lastPeakTime === 0) {
+              lastPeakTime = now;
+            }
+          }
+        }
+
+        previousFrameData = data;
+      } catch (e) {
+        // Safe catch
+      }
+    };
+
+    intervalId = setInterval(analyzeFrame, 120);
+
+    return () => {
+      clearInterval(intervalId);
+    };
+  }, [attachedVideoUrl, autoSyncCadence, step2View, currentStep]);
+
   // Interactive landmark canvas dragging
   const containerRef = useRef<HTMLDivElement>(null);
+  const containerSimRef = useRef<HTMLDivElement>(null);
   const [draggingPoint, setDraggingPoint] = useState<LandmarkKey | null>(null);
 
   const handlePointerDown = (key: LandmarkKey) => {
@@ -884,14 +1340,27 @@ export default function BikeFitSession({
   };
 
   const handlePointerMove = (e: React.PointerEvent) => {
-    if (!draggingPoint || !containerRef.current) return;
-    const rect = containerRef.current.getBoundingClientRect();
+    if (!draggingPoint) return;
+    const activeContainer = step2View === 'simulator' ? containerSimRef.current : containerRef.current;
+    if (!activeContainer) return;
+    
+    const rect = activeContainer.getBoundingClientRect();
     const x = Math.max(0, Math.min(rect.width, e.clientX - rect.left));
     const y = Math.max(0, Math.min(rect.height, e.clientY - rect.top));
 
     // Map to coordinate space (relative percentage or absolute 400x320)
-    const relativeX = Math.round((x / rect.width) * 400);
-    const relativeY = Math.round((y / rect.height) * 320);
+    let relativeX = Math.round((x / rect.width) * 400);
+    let relativeY = Math.round((y / rect.height) * 320);
+
+    // Apply inverse transform if in simulator view to align with scaled/translated/mirrored SVG
+    if (step2View === 'simulator') {
+      relativeX = Math.round((relativeX - overlayX) / overlayScale);
+      relativeY = Math.round((relativeY - overlayY) / overlayScale);
+
+      if (riderDirection !== 'left') {
+        relativeX = 400 - relativeX;
+      }
+    }
 
     setLandmarks(prev => ({
       ...prev,
@@ -1035,6 +1504,19 @@ export default function BikeFitSession({
       setFitterSignature(loggedUser.name);
     }
   }, [loggedUser]);
+
+  // Synchronize virtual biomechanical skeleton parameters with the physical measurements from the static step
+  useEffect(() => {
+    if (analysisPhase === 'antes') {
+      setSimSaddleHeight(Math.round((currentSaddleH / 10) * 10) / 10);
+      setSimSaddleSetback(Math.round((currentSaddleS / 10) * 10) / 10);
+      setSimCrankLength(currentCrankL);
+    } else {
+      setSimSaddleHeight(Math.round((targetSaddleH / 10) * 10) / 10);
+      setSimSaddleSetback(Math.round((targetSaddleS / 10) * 10) / 10);
+      setSimCrankLength(targetCrankL);
+    }
+  }, [analysisPhase, currentSaddleH, currentSaddleS, targetSaddleH, targetSaddleS, currentCrankL, targetCrankL]);
 
   const [isQueryingAi, setIsQueryingAi] = useState(false);
 
@@ -1224,7 +1706,7 @@ export default function BikeFitSession({
   return (
     <div className="space-y-6">
       {/* Session Progress Header */}
-      <div className="bg-white p-6 border border-slate-100 rounded-2xl">
+      <div className="bg-white p-6 border border-slate-100 rounded-2xl flex flex-col gap-4">
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
           <div>
             <span className="text-xs font-bold text-cyan-600 uppercase tracking-widest font-mono">Unidade Avançada Sportix Fit</span>
@@ -1247,6 +1729,99 @@ export default function BikeFitSession({
                 <span>{step.label}</span>
               </div>
             ))}
+          </div>
+        </div>
+
+        {/* Premium Voice Audio Narration Bar */}
+        <div className="mt-2 pt-4 border-t border-slate-100/10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => {
+                const nextState = !voiceEnabled;
+                setVoiceEnabled(nextState);
+                if (!nextState) {
+                  stopSpeech();
+                }
+              }}
+              className={`p-2 rounded-lg cursor-pointer transition flex items-center justify-center ${voiceEnabled ? 'bg-cyan-500/10 text-cyan-500 hover:bg-cyan-500/20 font-bold border border-cyan-500/20' : 'bg-slate-100 text-slate-400 hover:bg-slate-200'}`}
+              title={voiceEnabled ? "Desativar assistente de voz" : "Ativar assistente de voz"}
+              id="session-toggle-narration-btn"
+            >
+              {voiceEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
+            </button>
+            <div className="text-[11px] leading-tight font-medium">
+              <span className="text-slate-700 block font-bold">Assistente de Narração por Voz (IA) — Guia do Ajuste</span>
+              <span className="text-slate-500 block text-[10px]">
+                {isPlayingVoice ? (
+                  isVoicePaused ? (
+                    <span className="text-amber-600 flex items-center gap-1 font-bold">
+                      <span className="inline-block w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+                      Narração Pausada
+                    </span>
+                  ) : (
+                    <span className="text-emerald-600 flex items-center gap-1 font-bold">
+                      <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping"></span>
+                      Reproduzindo Guia da Etapa {currentStep}...
+                    </span>
+                  )
+                ) : (
+                  voiceEnabled ? "Inativo — Clique em Play para iniciar a narração explicativa" : "Assistente por voz desativado"
+                )}
+              </span>
+            </div>
+          </div>
+
+          {/* Player controls */}
+          <div className="flex items-center gap-2 w-full sm:w-auto shrink-0">
+            {voiceEnabled ? (
+              <div className="flex items-center bg-slate-50 border border-slate-150 p-1 rounded-xl gap-1 w-full sm:w-auto justify-center shadow-xs">
+                {/* Play / Resume button */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (isPlayingVoice && isVoicePaused) {
+                      resumeSpeech();
+                    } else {
+                      speakText(getCurrentNarration());
+                    }
+                  }}
+                  className={`px-3 py-1.5 text-[10px] font-black rounded-lg cursor-pointer transition flex items-center gap-1.5 ${(!isPlayingVoice || isVoicePaused) ? 'bg-cyan-500 text-slate-950 hover:bg-cyan-600 shadow-sm' : 'bg-slate-100 text-slate-400 hover:bg-slate-200'}`}
+                  title={isVoicePaused ? "Retomar narração" : "Iniciar narração"}
+                  id="session-play-voice-btn"
+                >
+                  <Play className="w-3.5 h-3.5 fill-current" />
+                  {isVoicePaused ? "Retomar" : "Play / Ouvir"}
+                </button>
+
+                {/* Pause button */}
+                <button
+                  type="button"
+                  onClick={pauseSpeech}
+                  disabled={!isPlayingVoice || isVoicePaused}
+                  className={`px-3 py-1.5 text-[10px] font-black rounded-lg transition flex items-center gap-1.5 ${isPlayingVoice && !isVoicePaused ? 'bg-slate-200 text-slate-700 hover:bg-slate-300 cursor-pointer' : 'opacity-40 cursor-not-allowed text-slate-400'}`}
+                  title="Pausar narração"
+                  id="session-pause-voice-btn"
+                >
+                  <Pause className="w-3.5 h-3.5 fill-current" />
+                  Pausar
+                </button>
+
+                {/* Stop button */}
+                <button
+                  type="button"
+                  onClick={stopSpeech}
+                  disabled={!isPlayingVoice}
+                  className={`px-3 py-1.5 text-[10px] font-black rounded-lg transition flex items-center gap-1.5 ${isPlayingVoice ? 'bg-white text-slate-600 hover:bg-red-50 hover:text-red-600 hover:border-red-100 border border-slate-200 cursor-pointer' : 'opacity-40 cursor-not-allowed text-slate-450 border border-transparent'}`}
+                  title="Parar narração"
+                  id="session-stop-voice-btn"
+                >
+                  <Square className="w-3.5 h-3.5 fill-current" />
+                  Parar
+                </button>
+              </div>
+            ) : (
+              <span className="text-[10px] text-slate-400 italic font-medium">Ative o ícone de som para usar a narração</span>
+            )}
           </div>
         </div>
       </div>
@@ -1622,7 +2197,7 @@ export default function BikeFitSession({
               </button>
             </div>
 
-            {step2View === 'static' && (
+            {(step2View === 'static' || step2View === 'dynamic') && (
               <div className="flex items-center gap-1 bg-slate-950/65 p-1 rounded-xl self-start sm:self-auto border border-slate-800 pointer-events-auto shadow-inner">
                 <button
                   type="button"
@@ -1734,7 +2309,7 @@ export default function BikeFitSession({
                     <img 
                       src={photoLateral} 
                       alt="Ciclista lateral" 
-                      className="absolute inset-0 w-full h-full object-cover opacity-60 pointer-events-none"
+                      className="absolute inset-0 w-full h-full object-contain opacity-60 pointer-events-none"
                       referrerPolicy="no-referrer"
                     />
                   ) : (
@@ -1956,8 +2531,12 @@ export default function BikeFitSession({
               <div className="lg:col-span-8 bg-white p-6 rounded-2xl border border-slate-100 shadow-xs space-y-4">
                 <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center bg-slate-50 p-4 rounded-xl gap-3">
                   <div>
-                    <h3 className="font-bold text-slate-800 text-normal">Simulador Biomecânico Dinâmico</h3>
-                    <p className="text-xs text-slate-400">Modelagem dinâmica do esqueleto em movimento de pedalada contínua.</p>
+                    <h3 className="font-bold text-slate-800 text-normal">
+                      Simulador Biomecânico Dinâmico: {analysisPhase === 'antes' ? 'Antes do Ajuste' : 'Depois do Ajuste'}
+                    </h3>
+                    <p className="text-xs text-slate-400">
+                      Modelagem dinâmica do esqueleto para a etapa de {analysisPhase === 'antes' ? 'diagnóstico inicial (Antes)' : 'comprovação de resultados (Depois)'}.
+                    </p>
                   </div>
                   <div className="flex items-center gap-2 flex-wrap">
                     <button
@@ -2070,7 +2649,13 @@ export default function BikeFitSession({
                 )}
 
                 {/* Animated Canvas / Camera Frame */}
-                <div className="relative aspect-[400/320] w-full rounded-2xl overflow-hidden bg-slate-950 border border-slate-800 flex items-center justify-center shadow-inner">
+                <div 
+                  ref={containerSimRef}
+                  onPointerMove={handlePointerMove}
+                  onPointerUp={handlePointerUp}
+                  onPointerLeave={handlePointerUp}
+                  className="relative aspect-[400/320] w-full rounded-2xl overflow-hidden bg-slate-950 border border-slate-800 flex items-center justify-center shadow-inner select-none touch-none"
+                >
                   {isRecording && (
                     <div className="absolute top-2 right-2 bg-red-600 border border-red-500 text-white text-[9px] font-bold px-2.5 py-1 rounded-md flex items-center gap-1 z-25 shadow-md uppercase tracking-wider animate-pulse font-mono">
                       <span className="w-1.5 h-1.5 rounded-full bg-white"></span>
@@ -2078,14 +2663,17 @@ export default function BikeFitSession({
                     </div>
                   )}
 
-                  {virtualCamera && !isRemoteCameraActive && (
+                  {(attachedVideoUrl || (virtualCamera && !isRemoteCameraActive)) && (
                     <video
+                      key={attachedVideoUrl || 'webcam'}
                       ref={videoRef}
+                      src={attachedVideoUrl || undefined}
                       autoPlay
+                      loop={!!attachedVideoUrl}
                       playsInline
                       muted
-                      className="absolute inset-0 w-full h-full object-cover opacity-50 z-0"
-                      style={{ transform: riderDirection === 'left' ? 'scaleX(-1)' : 'scaleX(1)' }} // Mirror view dynamically to match rider direction
+                      className="absolute inset-0 w-full h-full object-contain opacity-50 z-0"
+                      style={{ transform: (riderDirection === 'left' && !attachedVideoUrl) ? 'scaleX(-1)' : 'scaleX(1)' }} // Mirror only live camera if needed
                     />
                   )}
 
@@ -2094,7 +2682,7 @@ export default function BikeFitSession({
                       src={remoteFrame}
                       ref={remoteImgRef}
                       alt="Celular Conectado Link de Câmera Remota"
-                      className="absolute inset-0 w-full h-full object-cover opacity-50 z-0"
+                      className="absolute inset-0 w-full h-full object-contain opacity-50 z-0"
                       style={{ transform: riderDirection === 'left' ? 'scaleX(-1)' : 'scaleX(1)' }}
                     />
                   )}
@@ -2115,6 +2703,22 @@ export default function BikeFitSession({
                     </div>
                   )}
 
+                  {/* Laser scanning alignment animation */}
+                  {isCalibrating && (
+                    <div className="absolute inset-0 bg-cyan-950/15 pointer-events-none z-20 flex flex-col items-center justify-center">
+                      <div 
+                        className="absolute left-0 w-full h-[3px] bg-cyan-400 shadow-[0_0_15px_#22d3ee] transition-all duration-75"
+                        style={{ top: `${laserPosition}%` }}
+                      />
+                      <div className="bg-slate-900/95 border border-cyan-500/30 px-3.5 py-2 rounded-xl flex items-center gap-2 shadow-lg animate-pulse">
+                        <span className="w-3 h-3 border-2 border-cyan-400 border-t-transparent rounded-full animate-spin"></span>
+                        <span className="text-[9px] text-cyan-400 font-extrabold uppercase tracking-widest font-mono">
+                          Alinhando Esqueleto com o Ciclista...
+                        </span>
+                      </div>
+                    </div>
+                  )}
+
                   {/* Animated Biomechanical Skeleton using computed angles */}
                   <svg viewBox="0 0 400 320" className="absolute inset-0 w-full h-full pointer-events-none z-10">
                     <g className="opacity-10">
@@ -2125,195 +2729,296 @@ export default function BikeFitSession({
                       <line x1="0" y1="200" x2="400" y2="200" className="stroke-slate-500 stroke-[0.5px]" />
                     </g>
 
-                    {/* Math model coordinates */}
+                    {/* Math model / Custom Calibrated model coordinates */}
                     {(() => {
-                      const rad = pedalingAngle * Math.PI / 180;
-                      // Hip location influenced by seat height & setback
-                      const hipX = 230 - simSaddleSetback * 1.5;
-                      const hipY = 240 - simSaddleHeight * 1.6;
+                      const isCustom = simulatorMode === 'custom';
 
-                      // Spindle is fixed at BB center
-                      const bbX = 200;
-                      const bbY = 220;
+                      // Initialize all coordinate variables
+                      let headX: number, headY: number, shX: number, shY: number, elX: number, elY: number, wrX: number, wrY: number;
+                      let hipX: number, hipY: number, kneeX: number, kneeY: number, ankleX: number, ankleY: number, footX: number, footY: number;
+                      let bbX: number, bbY: number, crankRadius: number;
+                      let seatPostTopX: number, seatPostTopY: number, headTubeTopX: number, headTubeTopY: number, headTubeBottomX: number, headTubeBottomY: number;
+                      let frontHubX: number, frontHubY: number, rearHubX: number, rearHubY: number;
+                      let liveKneeAngle: number, standardKnee: number, liveHipAngle: number, liveElbowAngle: number;
 
                       const isMtb = modality === 'MTB';
 
-                      // Foot center trails in a perfect crank circle
-                      // Exaggerate/expand the pixel variation slightly to make it highly reactive and visual for the user
-                      const crankRadius = 35 + (simCrankLength - 170) * 1.5;
-                      const footX = bbX + crankRadius * Math.cos(rad);
-                      const footY = bbY + crankRadius * Math.sin(rad);
+                      if (isCustom) {
+                        const interp = getInterpolatedPoints(pedalingAngle);
+                        
+                        headX = interp.head.x;
+                        headY = interp.head.y;
+                        shX = interp.shoulder.x;
+                        shY = interp.shoulder.y;
+                        elX = interp.elbow.x;
+                        elY = interp.elbow.y;
+                        wrX = interp.wrist.x;
+                        wrY = interp.wrist.y;
+                        hipX = interp.hip.x;
+                        hipY = interp.hip.y;
+                        kneeX = interp.knee.x;
+                        kneeY = interp.knee.y;
+                        ankleX = interp.ankle.x;
+                        ankleY = interp.ankle.y;
+                        footX = interp.foot.x;
+                        footY = interp.foot.y;
 
-                      // Ankle offset slightly back/above the pedal axle
-                      const ankleX = footX - 10 * Math.cos(rad + 0.3);
-                      const ankleY = footY - 10 * Math.sin(rad + 0.3);
+                        const ptsCima = analysisPhase === 'antes' ? landmarksCimaAntes : landmarksCimaDepois;
+                        const ptsBaixo = analysisPhase === 'antes' ? landmarksBaixoAntes : landmarksBaixoDepois;
+                        
+                        bbX = (ptsCima.foot.x + ptsBaixo.foot.x) / 2 || 216;
+                        bbY = (ptsCima.foot.y + ptsBaixo.foot.y) / 2 || 220;
+                        crankRadius = Math.hypot(footX - bbX, footY - bbY) || 35;
 
-                      // Human Knee joints solved structurally
-                      const kneeX = (hipX + ankleX) / 2 - 28 * Math.sin(rad - 0.1);
-                      const kneeY = (hipY + ankleY) / 2 - 10;
+                        seatPostTopX = ptsBaixo.hip.x || hipX;
+                        seatPostTopY = ptsBaixo.hip.y || (hipY + 12);
 
-                      // Stable upper body handlebars matching MTB (upright, higher, shorter stem) vs Road (down, forward)
-                      const headX = isMtb ? 198 : 195;
-                      const headY = isMtb ? 65 : 70;
-                      const shX = isMtb ? 186 : 185;
-                      const shY = isMtb ? 85 : 90;
+                        const dirFactor = riderDirection === 'left' ? -1 : 1;
+                        
+                        headTubeTopX = wrX + 5 * dirFactor;
+                        headTubeTopY = wrY + 5;
+                        headTubeBottomX = wrX + 15 * dirFactor;
+                        headTubeBottomY = wrY + 35;
 
-                      // MTB handlebar grip is at approximately x=124, y=128 (based on the CAD's MTB handlebar)
-                      // Road drop center grip is at approximately x=140, y=155
-                      const wrX = isMtb ? 124 : 140;
-                      const wrY = isMtb ? 128 : 155;
+                        frontHubX = bbX + 116 * dirFactor;
+                        frontHubY = bbY;
+                        rearHubX = bbX - 84 * dirFactor;
+                        rearHubY = bbY;
 
-                      // Dynamic elbow flexion between shoulder and wrist
-                      const elX = isMtb ? 154 : 165;
-                      const elY = isMtb ? 114 : 125;
+                        liveKneeAngle = getAngle3Points({ x: hipX, y: hipY }, { x: kneeX, y: kneeY }, { x: ankleX, y: ankleY });
+                        standardKnee = liveKneeAngle < 90 ? 180 - liveKneeAngle : liveKneeAngle;
+                        liveHipAngle = getAngle3Points({ x: shX, y: shY }, { x: hipX, y: hipY }, { x: kneeX, y: kneeY });
+                        liveElbowAngle = getAngle3Points({ x: shX, y: shY }, { x: elX, y: elY }, { x: wrX, y: wrY });
+                      } else {
+                        const rad = pedalingAngle * Math.PI / 180;
+                        bbX = 216;
+                        bbY = 220;
 
-                      // Live compute dynamic math
-                      const liveKneeAngle = getAngle3Points({ x: hipX, y: hipY }, { x: kneeX, y: kneeY }, { x: ankleX, y: ankleY });
-                      const standardKnee = liveKneeAngle < 90 ? 180 - liveKneeAngle : liveKneeAngle;
+                        hipY = bbY + 20 - simSaddleHeight * 1.6;
+                        const verticalHeight = bbY - hipY;
+                        const seatTubeAngleRad = 73 * Math.PI / 180;
+                        const setbackFromAngle = verticalHeight / Math.tan(seatTubeAngleRad);
+                        hipX = bbX + setbackFromAngle + simSaddleSetback * 1.6;
+
+                        crankRadius = 35 + (simCrankLength - 170) * 1.5;
+                        footX = bbX + crankRadius * Math.cos(rad);
+                        footY = bbY + crankRadius * Math.sin(rad);
+
+                        const rawLms = analysisPhase === 'antes' ? landmarksBaixoAntes : landmarksBaixoDepois;
+                        const staticLms = riderDirection === 'right' ? mirrorPoints(rawLms) : rawLms;
+
+                        const torsoPix = Math.hypot(staticLms.shoulder.x - staticLms.hip.x, staticLms.shoulder.y - staticLms.hip.y) || 68;
+                        const femurPix = Math.hypot(staticLms.knee.x - staticLms.hip.x, staticLms.knee.y - staticLms.hip.y) || 75;
+                        const tibiaPix = Math.hypot(staticLms.ankle.x - staticLms.knee.x, staticLms.ankle.y - staticLms.knee.y) || 72;
+                        const footOffsetPix = Math.hypot(staticLms.foot.x - staticLms.ankle.x, staticLms.foot.y - staticLms.ankle.y) || 28;
+                        const upperArmPix = Math.hypot(staticLms.elbow.x - staticLms.shoulder.x, staticLms.elbow.y - staticLms.shoulder.y) || 45;
+                        const foreArmPix = Math.hypot(staticLms.wrist.x - staticLms.elbow.x, staticLms.wrist.y - staticLms.elbow.y) || 40;
+                        
+                        const headDx = staticLms.head.x - staticLms.shoulder.x;
+                        const headDy = staticLms.head.y - staticLms.shoulder.y;
+
+                        const legPix = (femurPix + tibiaPix) || 147;
+                        const armPix = (upperArmPix + foreArmPix) || 85;
+
+                        const femurLength = (inseam * 1.6) * (femurPix / legPix);
+                        const tibiaLength = (inseam * 1.6) * (tibiaPix / legPix);
+                        const torsoLength = trunk * 1.6;
+                        const upperArmLength = (arm * 1.6) * (upperArmPix / armPix);
+                        const foreArmLength = (arm * 1.6) * (foreArmPix / armPix);
+                        const footOffsetLength = footOffsetPix * ((inseam * 1.6) / legPix);
+
+                        ankleX = footX - footOffsetLength * Math.cos(rad + 0.3);
+                        ankleY = footY - footOffsetLength * Math.sin(rad + 0.3);
+
+                        const dx = ankleX - hipX;
+                        const dy = ankleY - hipY;
+                        const d = Math.hypot(dx, dy);
+
+                        kneeX = (hipX + ankleX) / 2;
+                        kneeY = (hipY + ankleY) / 2;
+
+                        if (d > 0) {
+                          const r1 = femurLength;
+                          const r2 = tibiaLength;
+                          if (d >= r1 + r2) {
+                            kneeX = hipX + (r1 * dx) / d;
+                            kneeY = hipY + (r1 * dy) / d;
+                          } else if (d <= Math.abs(r1 - r2)) {
+                            kneeX = hipX - (r1 * dx) / d;
+                            kneeY = hipY - (r1 * dy) / d;
+                          } else {
+                            const a = (r1 * r1 - r2 * r2 + d * d) / (2 * d);
+                            const h = Math.sqrt(Math.max(0, r1 * r1 - a * a));
+                            const x2 = hipX + (a * dx) / d;
+                            const y2 = hipY + (a * dy) / d;
+                            kneeX = x2 - (h * dy) / d;
+                            kneeY = y2 + (h * dx) / d;
+                          }
+                        }
+
+                        wrX = isMtb ? 124 : 140;
+                        wrY = isMtb ? 128 : 155;
+
+                        const staticTrunkAngle = Math.atan2(staticLms.shoulder.y - staticLms.hip.y, staticLms.shoulder.x - staticLms.hip.x);
+                        shX = hipX + torsoLength * Math.cos(staticTrunkAngle);
+                        shY = hipY + torsoLength * Math.sin(staticTrunkAngle);
+
+                        headX = shX + headDx * (torsoLength / torsoPix);
+                        headY = shY + headDy * (torsoLength / torsoPix);
+
+                        const dx_el = wrX - shX;
+                        const dy_el = wrY - shY;
+                        const d_el = Math.hypot(dx_el, dy_el);
+
+                        elX = isMtb ? 154 : 165;
+                        elY = isMtb ? 114 : 125;
+
+                        if (d_el > 0) {
+                          const r1 = upperArmLength;
+                          const r2 = foreArmLength;
+                          if (d_el >= r1 + r2) {
+                            elX = shX + (r1 * dx_el) / d_el;
+                            elY = shY + (r1 * dy_el) / d_el;
+                          } else {
+                            const a = (r1 * r1 - r2 * r2 + d_el * d_el) / (2 * d_el);
+                            const h = Math.sqrt(Math.max(0, r1 * r1 - a * a));
+                            const x2 = shX + (a * dx_el) / d_el;
+                            const y2 = shY + (a * dy_el) / d_el;
+                            elX = x2 + (h * dy_el) / d_el;
+                            elY = y2 - (h * dx_el) / d_el;
+                          }
+                        }
+
+                        seatPostTopX = hipX;
+                        seatPostTopY = hipY + 12;
+                        headTubeTopX = 135;
+                        headTubeTopY = 135;
+                        headTubeBottomX = 130;
+                        headTubeBottomY = 155;
+                        frontHubX = 100;
+                        frontHubY = bbY;
+                        rearHubX = 300;
+                        rearHubY = bbY;
+
+                        liveKneeAngle = getAngle3Points({ x: hipX, y: hipY }, { x: kneeX, y: kneeY }, { x: ankleX, y: ankleY });
+                        standardKnee = liveKneeAngle < 90 ? 180 - liveKneeAngle : liveKneeAngle;
+                        liveHipAngle = getAngle3Points({ x: shX, y: shY }, { x: hipX, y: hipY }, { x: kneeX, y: kneeY });
+                        liveElbowAngle = getAngle3Points({ x: shX, y: shY }, { x: elX, y: elY }, { x: wrX, y: wrY });
+                      }
+
+                      const seatCollarMultiplier = isMtb ? 0.60 : 0.70;
+                      const seatCollarX = bbX + (seatPostTopX - bbX) * seatCollarMultiplier;
+                      const seatCollarY = bbY + (seatPostTopY - bbY) * seatCollarMultiplier;
 
                       return (
-                        <g transform={riderDirection === 'left' ? '' : 'translate(400, 0) scale(-1, 1)'}>
+                        <g transform={`translate(${overlayX}, ${overlayY}) scale(${overlayScale})`}>
+                          <g transform={riderDirection === 'left' ? '' : 'translate(400, 0) scale(-1, 1)'}>
                           {/* BIKE CAD SKELETON - COMPLETE & DETAILED */}
-                          {(() => {
-                            const isMtb = modality === 'MTB';
-
-                            const seatPostTopX = hipX;
-                            const seatPostTopY = hipY + 12;
-                            // Seat collar is located ~70% of the way from BB to the saddle clamp for road, and ~60% for MTB (sloping)
-                            const seatCollarMultiplier = isMtb ? 0.60 : 0.70;
-                            const seatCollarX = 200 + (seatPostTopX - 200) * seatCollarMultiplier;
-                            const seatCollarY = 220 + (seatPostTopY - 220) * seatCollarMultiplier;
-
-                            // Headtube parameters
-                            const headTubeTopX = 135;
-                            const headTubeTopY = 135;
-                            const headTubeBottomX = 130;
-                            const headTubeBottomY = 155;
-
-                            return (
-                              <g id="bike-full-skeleton">
-                                {/* Rear Wheel (Roda Traseira) */}
-                                {isMtb ? (
-                                  <g>
-                                    {/* Thick MTB Wheel & Knobby Tire */}
-                                    <circle cx="300" cy="220" r="56" className="stroke-slate-900/60 stroke-[6px] fill-none" />
-                                    <circle cx="300" cy="220" r="59" className="stroke-slate-900/10 stroke-[2px] stroke-dashed fill-none" style={{ strokeDasharray: '3, 5' }} />
-                                    <circle cx="300" cy="220" r="52" className="stroke-slate-700/35 stroke-[2px] fill-none" />
-                                  </g>
-                                ) : (
-                                  <g>
-                                    {/* Thin Road/Speed Tire */}
-                                    <circle cx="300" cy="220" r="56" className="stroke-slate-900/40 stroke-[3px] fill-none" />
-                                    <circle cx="300" cy="220" r="53" className="stroke-slate-700/30 stroke-[1.5px] fill-none" />
-                                  </g>
-                                )}
-                                <circle cx="300" cy="220" r="48" className="stroke-slate-800/15 stroke-[1px] fill-none" />
-                                {/* Spokes Rear */}
-                                <line x1="300" y1="164" x2="300" y2="276" className="stroke-slate-800/15 stroke-[0.5px]" />
-                                <line x1="244" y1="220" x2="356" y2="220" className="stroke-slate-800/15 stroke-[0.5px]" />
-                                <line x1="260" y1="180" x2="340" y2="260" className="stroke-slate-800/15 stroke-[0.5px]" />
-                                <line x1="260" y1="260" x2="340" y2="180" className="stroke-slate-800/15 stroke-[0.5px]" />
-                                <circle cx="300" cy="220" r="4" className="fill-slate-600 stroke-slate-800/40 stroke-[1px]" />
-
-                                {/* Front Wheel (Roda Dianteira) */}
-                                {isMtb ? (
-                                  <g>
-                                    {/* Thick MTB Wheel & Knobby Tire */}
-                                    <circle cx="100" cy="220" r="56" className="stroke-slate-900/60 stroke-[6px] fill-none" />
-                                    <circle cx="100" cy="220" r="59" className="stroke-slate-900/10 stroke-[2px] stroke-dashed fill-none" style={{ strokeDasharray: '3, 5' }} />
-                                    <circle cx="100" cy="220" r="52" className="stroke-slate-700/35 stroke-[2px] fill-none" />
-                                  </g>
-                                ) : (
-                                  <g>
-                                    {/* Thin Road/Speed Tire */}
-                                    <circle cx="100" cy="220" r="56" className="stroke-slate-900/40 stroke-[3px] fill-none" />
-                                    <circle cx="100" cy="220" r="53" className="stroke-slate-700/30 stroke-[1.5px] fill-none" />
-                                  </g>
-                                )}
-                                <circle cx="100" cy="220" r="48" className="stroke-slate-800/15 stroke-[1px] fill-none" />
-                                {/* Spokes Front */}
-                                <line x1="100" y1="164" x2="100" y2="276" className="stroke-slate-800/15 stroke-[0.5px]" />
-                                <line x1="44" y1="220" x2="156" y2="220" className="stroke-slate-800/15 stroke-[0.5px]" />
-                                <line x1="60" y1="180" x2="140" y2="260" className="stroke-slate-800/15 stroke-[0.5px]" />
-                                <line x1="60" y1="260" x2="140" y2="180" className="stroke-slate-800/15 stroke-[0.5px]" />
-                                <circle cx="100" cy="220" r="4" className="fill-slate-600 stroke-slate-800/40 stroke-[1px]" />
-
-                                {/* Drive Train (Transmissão) */}
-                                <circle cx="200" cy="220" r="16" className="stroke-slate-600/35 stroke-[1.5px] fill-none" />
-                                <circle cx="300" cy="220" r="10" className="stroke-slate-600/40 stroke-[1.5px] fill-none" />
-                                <line x1="200" y1="204" x2="300" y2="210" className="stroke-slate-600/20 stroke-[1.2px]" />
-                                <line x1="200" y1="236" x2="300" y2="230" className="stroke-slate-600/20 stroke-[1.2px]" />
-
-                                {/* Carbon Frame Tubes (Estrutura do Quadro) */}
-                                {/* Chainstay */}
-                                <line x1="200" y1="220" x2="300" y2="220" className="stroke-slate-500/35 stroke-[3px] stroke-linecap-round" />
-                                {/* Seatstay */}
-                                <line x1="300" y1="220" x2={seatCollarX} y2={seatCollarY} className="stroke-slate-500/35 stroke-[2px] stroke-linecap-round" />
-                                {/* Seattube */}
-                                <line x1="200" y1="220" x2={seatCollarX} y2={seatCollarY} className="stroke-slate-500/45 stroke-[4px] stroke-linecap-round" />
-                                {/* Downtube */}
-                                <line x1="200" y1="220" x2={headTubeBottomX} y2={headTubeBottomY} className="stroke-slate-500/50 stroke-[5px] stroke-linecap-round" />
-                                {/* Toptube */}
-                                <line x1={seatCollarX} y1={seatCollarY} x2={headTubeTopX} y2={headTubeTopY} className="stroke-slate-500/40 stroke-[3.5px] stroke-linecap-round" />
-                                {/* Headtube */}
-                                <line x1={headTubeTopX} y1={headTubeTopY} x2={headTubeBottomX} y2={headTubeBottomY} className="stroke-slate-500/55 stroke-[4.5px] stroke-linecap-round" />
-
-                                {/* Fork (Garfo) - Rigid Road vs. Front Suspension MTB */}
-                                {isMtb ? (
-                                  <g id="mtb-suspension-fork">
-                                    {/* Fork Crown */}
-                                    <line x1={headTubeBottomX - 3} y1={headTubeBottomY} x2={headTubeBottomX + 3} y2={headTubeBottomY} className="stroke-slate-600 stroke-[5px]" />
-                                    {/* Stanchions */}
-                                    <line x1={headTubeBottomX} y1={headTubeBottomY} x2={headTubeBottomX * 0.6 + 100 * 0.4} y2={headTubeBottomY * 0.6 + 220 * 0.4} className="stroke-amber-500 stroke-[3px]" />
-                                    {/* Lower legs / Sliders */}
-                                    <line x1={headTubeBottomX * 0.6 + 100 * 0.4} y1={headTubeBottomY * 0.6 + 220 * 0.4} x2="100" y2="220" className="stroke-slate-700 stroke-[5px] stroke-linecap-round" />
-                                    {/* Suspension brace */}
-                                    <circle cx={headTubeBottomX * 0.58 + 100 * 0.42} cy={headTubeBottomY * 0.58 + 220 * 0.42} r="3" className="fill-slate-600" />
-                                  </g>
-                                ) : (
-                                  <line x1={headTubeBottomX} y1={headTubeBottomY} x2="100" y2="220" className="stroke-slate-500/45 stroke-[3px] stroke-linecap-round" />
-                                )}
-
-                                {/* Seatpost (Canote do Selim) */}
-                                <line x1={seatCollarX} y1={seatCollarY} x2={seatPostTopX} y2={seatPostTopY} className="stroke-slate-400/70 stroke-[2.5px] stroke-linecap-round" />
-
-                                {/* Racer Saddle (Selim) */}
-                                <path 
-                                  d={`M ${seatPostTopX - 11} ${seatPostTopY} Q ${seatPostTopX + 2} ${seatPostTopY - 4} ${seatPostTopX + 15} ${seatPostTopY + 1} Q ${seatPostTopX - 3} ${seatPostTopY + 5} ${seatPostTopX - 11} ${seatPostTopY}`} 
-                                  className="fill-slate-800 stroke-slate-500/60 stroke-[1px]" 
-                                />
-
-                                {/* Handlebars & Stem (Mesa e Guidão) - Straight MTB vs Drop Road */}
-                                {isMtb ? (
-                                  <g id="mtb-handlebar">
-                                    {/* Shorter MTB Stem */}
-                                    <line x1={headTubeTopX} y1={headTubeTopY} x2="124" y2="128" className="stroke-slate-700/80 stroke-[4px]" />
-                                    {/* Straight handlebar seen from the side */}
-                                    <line x1="116" y1="128" x2="132" y2="128" className="stroke-slate-800 stroke-[4.5px] stroke-linecap-round" />
-                                    {/* Grips highlighted */}
-                                    <circle cx="124" cy="128" r="3" className="fill-slate-400" />
-                                    {/* Brake lever and cables */}
-                                    <line x1="120" y1="128" x2="114" y2="138" className="stroke-slate-500 stroke-[1.5px]" />
-                                  </g>
-                                ) : (
-                                  <g id="road-handlebar">
-                                    {/* Road Stem */}
-                                    <line x1={headTubeTopX} y1={headTubeTopY} x2="128" y2="132" className="stroke-slate-700/70 stroke-[3px]" />
-                                    {/* Curved Drop Handlebar */}
-                                    <path d="M 128 132 C 114 132 116 153 138 153" className="stroke-slate-600/70 stroke-[2.5px] fill-none" />
-                                    {/* STI Levers */}
-                                    <path d="M 120 135 L 118 145" className="stroke-slate-500 stroke-[1.8px] fill-none" />
-                                  </g>
-                                )}
+                          <g id="bike-full-skeleton">
+                            {/* Rear Wheel (Roda Traseira) */}
+                            {isMtb ? (
+                              <g>
+                                <circle cx={rearHubX} cy={rearHubY} r="56" className="stroke-slate-900/60 stroke-[6px] fill-none" />
+                                <circle cx={rearHubX} cy={rearHubY} r="59" className="stroke-slate-900/10 stroke-[2px] stroke-dashed fill-none" style={{ strokeDasharray: '3, 5' }} />
+                                <circle cx={rearHubX} cy={rearHubY} r="52" className="stroke-slate-700/35 stroke-[2px] fill-none" />
                               </g>
-                            );
-                          })()}
+                            ) : (
+                              <g>
+                                <circle cx={rearHubX} cy={rearHubY} r="56" className="stroke-slate-900/40 stroke-[3px] fill-none" />
+                                <circle cx={rearHubX} cy={rearHubY} r="53" className="stroke-slate-700/30 stroke-[1.5px] fill-none" />
+                              </g>
+                            )}
+                            <circle cx={rearHubX} cy={rearHubY} r="48" className="stroke-slate-800/15 stroke-[1px] fill-none" />
+                            {/* Spokes Rear */}
+                            <line x1={rearHubX} y1={rearHubY - 56} x2={rearHubX} y2={rearHubY + 56} className="stroke-slate-800/15 stroke-[0.5px]" />
+                            <line x1={rearHubX - 56} y1={rearHubY} x2={rearHubX + 56} y2={rearHubY} className="stroke-slate-800/15 stroke-[0.5px]" />
+                            <line x1={rearHubX - 40} y1={rearHubY - 40} x2={rearHubX + 40} y2={rearHubY + 40} className="stroke-slate-800/15 stroke-[0.5px]" />
+                            <line x1={rearHubX - 40} y1={rearHubY + 40} x2={rearHubX + 40} y2={rearHubY - 40} className="stroke-slate-800/15 stroke-[0.5px]" />
+                            <circle cx={rearHubX} cy={rearHubY} r="4" className="fill-slate-600 stroke-slate-800/40 stroke-[1px]" />
+
+                            {/* Front Wheel (Roda Dianteira) */}
+                            {isMtb ? (
+                              <g>
+                                <circle cx={frontHubX} cy={frontHubY} r="56" className="stroke-slate-900/60 stroke-[6px] fill-none" />
+                                <circle cx={frontHubX} cy={frontHubY} r="59" className="stroke-slate-900/10 stroke-[2px] stroke-dashed fill-none" style={{ strokeDasharray: '3, 5' }} />
+                                <circle cx={frontHubX} cy={frontHubY} r="52" className="stroke-slate-700/35 stroke-[2px] fill-none" />
+                              </g>
+                            ) : (
+                              <g>
+                                <circle cx={frontHubX} cy={frontHubY} r="56" className="stroke-slate-900/40 stroke-[3px] fill-none" />
+                                <circle cx={frontHubX} cy={frontHubY} r="53" className="stroke-slate-700/30 stroke-[1.5px] fill-none" />
+                              </g>
+                            )}
+                            <circle cx={frontHubX} cy={frontHubY} r="48" className="stroke-slate-800/15 stroke-[1px] fill-none" />
+                            {/* Spokes Front */}
+                            <line x1={frontHubX} y1={frontHubY - 56} x2={frontHubX} y2={frontHubY + 56} className="stroke-slate-800/15 stroke-[0.5px]" />
+                            <line x1={frontHubX - 56} y1={frontHubY} x2={frontHubX + 56} y2={frontHubY} className="stroke-slate-800/15 stroke-[0.5px]" />
+                            <line x1={frontHubX - 40} y1={frontHubY - 40} x2={frontHubX + 40} y2={frontHubY + 40} className="stroke-slate-800/15 stroke-[0.5px]" />
+                            <line x1={frontHubX - 40} y1={frontHubY + 40} x2={frontHubX + 40} y2={frontHubY - 40} className="stroke-slate-800/15 stroke-[0.5px]" />
+                            <circle cx={frontHubX} cy={frontHubY} r="4" className="fill-slate-600 stroke-slate-800/40 stroke-[1px]" />
+
+                            {/* Drive Train (Transmissão) */}
+                            <circle cx={bbX} cy={bbY} r="16" className="stroke-slate-600/35 stroke-[1.5px] fill-none" />
+                            <circle cx={rearHubX} cy={rearHubY} r="10" className="stroke-slate-600/40 stroke-[1.5px] fill-none" />
+                            <line x1={bbX} y1={bbY - 16} x2={rearHubX} y2={rearHubY - 10} className="stroke-slate-600/20 stroke-[1.2px]" />
+                            <line x1={bbX} y1={bbY + 16} x2={rearHubX} y2={rearHubY + 10} className="stroke-slate-600/20 stroke-[1.2px]" />
+
+                            {/* Carbon Frame Tubes */}
+                            {/* Chainstay */}
+                            <line x1={bbX} y1={bbY} x2={rearHubX} y2={rearHubY} className="stroke-slate-500/35 stroke-[3px] stroke-linecap-round" />
+                            {/* Seatstay */}
+                            <line x1={rearHubX} y1={rearHubY} x2={seatCollarX} y2={seatCollarY} className="stroke-slate-500/35 stroke-[2px] stroke-linecap-round" />
+                            {/* Seattube */}
+                            <line x1={bbX} y1={bbY} x2={seatCollarX} y2={seatCollarY} className="stroke-slate-500/45 stroke-[4px] stroke-linecap-round" />
+                            {/* Downtube */}
+                            <line x1={bbX} y1={bbY} x2={headTubeBottomX} y2={headTubeBottomY} className="stroke-slate-500/50 stroke-[5px] stroke-linecap-round" />
+                            {/* Toptube */}
+                            <line x1={seatCollarX} y1={seatCollarY} x2={headTubeTopX} y2={headTubeTopY} className="stroke-slate-500/40 stroke-[3.5px] stroke-linecap-round" />
+                            {/* Headtube */}
+                            <line x1={headTubeTopX} y1={headTubeTopY} x2={headTubeBottomX} y2={headTubeBottomY} className="stroke-slate-500/55 stroke-[4.5px] stroke-linecap-round" />
+
+                            {/* Fork */}
+                            {isMtb ? (
+                              <g id="mtb-suspension-fork">
+                                <line x1={headTubeBottomX - 3} y1={headTubeBottomY} x2={headTubeBottomX + 3} y2={headTubeBottomY} className="stroke-slate-600 stroke-[5px]" />
+                                <line x1={headTubeBottomX} y1={headTubeBottomY} x2={headTubeBottomX * 0.6 + frontHubX * 0.4} y2={headTubeBottomY * 0.6 + frontHubY * 0.4} className="stroke-amber-500 stroke-[3px]" />
+                                <line x1={headTubeBottomX * 0.6 + frontHubX * 0.4} y1={headTubeBottomY * 0.6 + frontHubY * 0.4} x2={frontHubX} y2={frontHubY} className="stroke-slate-700 stroke-[5px] stroke-linecap-round" />
+                                <circle cx={headTubeBottomX * 0.58 + frontHubX * 0.42} cy={headTubeBottomY * 0.58 + frontHubY * 0.42} r="3" className="fill-slate-600" />
+                              </g>
+                            ) : (
+                              <line x1={headTubeBottomX} y1={headTubeBottomY} x2={frontHubX} y2={frontHubY} className="stroke-slate-500/45 stroke-[3px] stroke-linecap-round" />
+                            )}
+
+                            {/* Seatpost */}
+                            <line x1={seatCollarX} y1={seatCollarY} x2={seatPostTopX} y2={seatPostTopY} className="stroke-slate-400/70 stroke-[2.5px] stroke-linecap-round" />
+
+                            {/* Saddle */}
+                            <path 
+                              d={`M ${seatPostTopX - 11} ${seatPostTopY} Q ${seatPostTopX + 2} ${seatPostTopY - 4} ${seatPostTopX + 15} ${seatPostTopY + 1} Q ${seatPostTopX - 3} ${seatPostTopY + 5} ${seatPostTopX - 11} ${seatPostTopY}`} 
+                              className="fill-slate-800 stroke-slate-500/60 stroke-[1px]" 
+                            />
+
+                            {/* Handlebars & Stem */}
+                            {isMtb ? (
+                              <g id="mtb-handlebar">
+                                <line x1={headTubeTopX} y1={headTubeTopY} x2={wrX} y2={wrY} className="stroke-slate-700/80 stroke-[4px]" />
+                                <line x1={wrX - 8} y1={wrY} x2={wrX + 8} y2={wrY} className="stroke-slate-800 stroke-[4.5px] stroke-linecap-round" />
+                                <circle cx={wrX} cy={wrY} r="3" className="fill-slate-400" />
+                                <line x1={wrX} y1={wrY} x2={wrX - 6} y2={wrY + 10} className="stroke-slate-500 stroke-[1.5px]" />
+                              </g>
+                            ) : (
+                              <g id="road-handlebar">
+                                <line x1={headTubeTopX} y1={headTubeTopY} x2={wrX} y2={wrY} className="stroke-slate-700/70 stroke-[3px]" />
+                                <path d={`M ${wrX} ${wrY} C ${wrX - 14} ${wrY} ${wrX - 12} ${wrY + 21} ${wrX + 10} ${wrY + 21}`} className="stroke-slate-600/70 stroke-[2.5px] fill-none" />
+                                <path d={`M ${wrX - 8} ${wrY + 3} L ${wrX - 10} ${wrY + 13}`} className="stroke-slate-500 stroke-[1.8px] fill-none" />
+                              </g>
+                            )}
+                          </g>
 
                           {/* Dynamic crank guide */}
-                          <circle cx="200" cy="220" r={crankRadius} className="stroke-slate-700/30 stroke-1 stroke-dashed fill-none" />
+                          <circle cx={bbX} cy={bbY} r={crankRadius} className="stroke-slate-700/30 stroke-1 stroke-dashed fill-none" />
                           {/* Animated crank arm */}
-                          <line x1="200" y1="220" x2={footX} y2={footY} className="stroke-amber-400 stroke-2.5 animate-pulse" />
-                          <circle cx={footX} cy={footY} r="3" className="fill-amber-400" />
+                          <line x1={bbX} y1={bbY} x2={footX} y2={footY} className="stroke-amber-400 stroke-2.5 animate-pulse" />
 
                           {/* Torso */}
                           <line x1={shX} y1={shY} x2={hipX} y2={hipY} className="stroke-cyan-400 stroke-2" />
@@ -2326,53 +3031,359 @@ export default function BikeFitSession({
                           <line x1={ankleX} y1={ankleY} x2={footX} y2={footY} className="stroke-amber-400 stroke-2" />
 
                           {/* Head representation */}
-                          <circle cx={headX} cy={headY} r="8" className="stroke-cyan-400/40 fill-none stroke-1" />
+                          <g>
+                            <circle cx={headX} cy={headY} r="9" className="fill-cyan-400 stroke-cyan-300 stroke-[1px]" />
+                            <text x={headX} y={headY + 2.5} textAnchor="middle" className="fill-slate-950 font-mono text-[7px] font-extrabold">Hea</text>
+                          </g>
                           <line x1={headX} y1={headY} x2={shX} y2={shY} className="stroke-cyan-400/30 stroke-1" />
 
                           {/* Node joints */}
-                          <circle cx={shX} cy={shY} r="4" className="fill-cyan-400" />
-                          <circle cx={hipX} cy={hipY} r="5" className="fill-cyan-400" />
-                          <circle cx={kneeX} cy={kneeY} r="5" className="fill-emerald-400 animate-pulse" />
-                          <circle cx={ankleX} cy={ankleY} r="4" className="fill-emerald-400" />
+                          <g>
+                            <circle cx={shX} cy={shY} r="9" className="fill-cyan-400 stroke-cyan-300 stroke-[1px]" />
+                            <text x={shX} y={shY + 2.5} textAnchor="middle" className="fill-slate-950 font-mono text-[7px] font-extrabold">Sho</text>
+                          </g>
+                          <g>
+                            <circle cx={elX} cy={elY} r="9" className="fill-indigo-400 stroke-indigo-300 stroke-[1px]" />
+                            <text x={elX} y={elY + 2.5} textAnchor="middle" className="fill-slate-950 font-mono text-[7px] font-extrabold">Elb</text>
+                          </g>
+                          <g>
+                            <circle cx={wrX} cy={wrY} r="9" className="fill-indigo-400 stroke-indigo-300 stroke-[1px]" />
+                            <text x={wrX} y={wrY + 2.5} textAnchor="middle" className="fill-slate-950 font-mono text-[7px] font-extrabold">Wri</text>
+                          </g>
+                          <g>
+                            <circle cx={hipX} cy={hipY} r="9" className="fill-cyan-400 stroke-cyan-300 stroke-[1px]" />
+                            <text x={hipX} y={hipY + 2.5} textAnchor="middle" className="fill-slate-950 font-mono text-[7px] font-extrabold">Hip</text>
+                          </g>
+                          <g className="animate-pulse">
+                            <circle cx={kneeX} cy={kneeY} r="9" className="fill-emerald-400 stroke-emerald-300 stroke-[1px]" />
+                            <text x={kneeX} y={kneeY + 2.5} textAnchor="middle" className="fill-slate-950 font-mono text-[7px] font-extrabold">Kne</text>
+                          </g>
+                          <g>
+                            <circle cx={ankleX} cy={ankleY} r="9" className="fill-emerald-400 stroke-emerald-300 stroke-[1px]" />
+                            <text x={ankleX} y={ankleY + 2.5} textAnchor="middle" className="fill-slate-950 font-mono text-[7px] font-extrabold">Ank</text>
+                          </g>
+                          <g>
+                            <circle cx={footX} cy={footY} r="9" className="fill-amber-400 stroke-amber-300 stroke-[1px]" />
+                            <text x={footX} y={footY + 2.5} textAnchor="middle" className="fill-slate-950 font-mono text-[7px] font-extrabold">Foo</text>
+                          </g>
 
-                          {/* Live overlay labels */}
+                          {/* Live overlay labels with mirroring correction */}
                           <g transform={`translate(${kneeX + 15}, ${kneeY}) ${riderDirection === 'left' ? '' : 'scale(-1, 1)'}`}>
-                            <rect x="-15" y="-10" width="30" height="13" rx="2" className="fill-slate-900/90" />
+                            <rect x="-15" y="-10" width="30" height="13" rx="2" className="fill-slate-900/95 stroke-emerald-400 stroke-[0.5px]" />
                             <text x="0" y="3" textAnchor="middle" className="fill-emerald-400 font-mono text-[8px] font-bold">{standardKnee}°</text>
                           </g>
 
                           <g transform={`translate(${hipX + 15}, ${hipY - 15}) ${riderDirection === 'left' ? '' : 'scale(-1, 1)'}`}>
-                            <rect x="-15" y="-10" width="30" height="13" rx="2" className="fill-slate-900/90" />
+                            <rect x="-15" y="-10" width="30" height="13" rx="2" className="fill-slate-900/95 stroke-cyan-400 stroke-[0.5px]" />
                             <text x="0" y="3" textAnchor="middle" className="fill-cyan-400 font-mono text-[8px] font-bold">
-                              {getAngle3Points({ x: shX, y: shY }, { x: hipX, y: hipY }, { x: kneeX, y: kneeY })}°
+                              {liveHipAngle}°
                             </text>
+                          </g>
+
+                          <g transform={`translate(${elX + 15}, ${elY - 15}) ${riderDirection === 'left' ? '' : 'scale(-1, 1)'}`}>
+                            <rect x="-15" y="-10" width="30" height="13" rx="2" className="fill-slate-900/95 stroke-indigo-400 stroke-[0.5px]" />
+                            <text x="0" y="3" textAnchor="middle" className="fill-indigo-400 font-mono text-[8px] font-bold">
+                              {liveElbowAngle}°
+                            </text>
+                          </g>
                           </g>
                         </g>
                       );
                     })()}
                   </svg>
 
+                  {/* Draggable handles in Simulator mode when paused */}
+                  {!isSimulating && simulatorMode === 'custom' && (
+                    <>
+                      <div className="absolute top-2 left-2 bg-slate-900/90 border border-slate-800 text-[9px] text-slate-200 px-3 py-1.5 rounded-lg z-20 flex flex-col gap-0.5 max-w-[200px] shadow-lg leading-relaxed">
+                        <span className="text-cyan-400 font-bold flex items-center gap-1">📍 Modo de Demarcação Ativo</span>
+                        <span>Arraste os pontos para calibrar a bike exatamente como no vídeo para a posição {currentPedalPos === 'cima' ? 'Pedal para Cima (0°)' : currentPedalPos === 'baixo' ? 'Pedal para Baixo (180°)' : 'Pedal Horizontal (90°)'}.</span>
+                      </div>
+                      
+                      {Object.entries(landmarks).map(([key, val]) => {
+                        const value = val as { x: number; y: number };
+                        const colors = {
+                          head: 'border-cyan-400 bg-cyan-400',
+                          shoulder: 'border-cyan-400 bg-cyan-400',
+                          elbow: 'border-indigo-400 bg-indigo-400',
+                          wrist: 'border-indigo-400 bg-indigo-400',
+                          hip: 'border-cyan-400 bg-cyan-400',
+                          knee: 'border-emerald-400 bg-emerald-400',
+                          ankle: 'border-emerald-400 bg-emerald-400',
+                          foot: 'border-amber-400 bg-amber-400'
+                        };
+                        const col = colors[key as LandmarkKey] || 'border-white bg-white';
+                        const label = key[0].toUpperCase() + key.slice(1, 3);
+
+                        // Apply the exact same visual transformation applied in the SVG to match joint position on screen
+                        let visualX = value.x;
+                        if (riderDirection !== 'left') {
+                          visualX = 400 - visualX;
+                        }
+                        visualX = (visualX * overlayScale) + overlayX;
+                        let visualY = (value.y * overlayScale) + overlayY;
+
+                        return (
+                          <div
+                            key={key}
+                            onPointerDown={() => handlePointerDown(key as LandmarkKey)}
+                            style={{
+                              left: `${(visualX / 400) * 100}%`,
+                              top: `${(visualY / 320) * 100}%`,
+                              transform: 'translate(-50%, -50%)'
+                            }}
+                            className={`absolute w-6 h-6 border-2 rounded-full cursor-grab active:cursor-grabbing flex items-center justify-center text-[8px] font-extrabold text-slate-950 font-mono shadow-md select-none transition-transform hover:scale-130 z-20 ${col}`}
+                          >
+                            {label}
+                          </div>
+                        );
+                      })}
+                    </>
+                  )}
+
                   {/* Playback Controls bottom bar overlay */}
-                  <div className="absolute bottom-3 left-3 right-3 bg-slate-900/80 backdrop-blur-xs p-2 rounded-xl flex items-center justify-between z-10 border border-slate-800">
-                    <button
-                      type="button"
-                      onClick={() => setIsSimulating(!isSimulating)}
-                      className="bg-cyan-500 hover:bg-cyan-600 text-slate-950 px-3 py-1 text-[10px] font-extrabold rounded-lg cursor-pointer flex items-center gap-1.5"
-                    >
-                      {isSimulating ? '⏸️ Pausar' : '▶️ Ativar'}
-                    </button>
-                    <span className="text-[10px] text-slate-400 font-mono">
-                      Ângulo do Pedal: <span className="font-bold text-slate-100">{Math.round(pedalingAngle)}°</span>
-                    </span>
-                    <span className="text-[10px] text-emerald-400 font-bold animate-pulse">
-                      ● CAPTURA DE VÍDEO ATIVA
-                    </span>
+                  <div className="absolute bottom-3 left-3 right-3 bg-slate-900/90 backdrop-blur-xs p-2 rounded-xl flex items-center justify-between gap-2 z-20 border border-slate-800">
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setIsSimulating(!isSimulating)}
+                        className="bg-cyan-500 hover:bg-cyan-600 text-slate-950 px-3 py-1.5 text-[10px] font-extrabold rounded-lg cursor-pointer flex items-center gap-1"
+                      >
+                        {isSimulating ? '⏸️ Pausar' : '▶️ Ativar Pedalada'}
+                      </button>
+                    </div>
+
+                    {/* Landmark Calibration Selector */}
+                    {simulatorMode === 'custom' && (
+                      <div className="flex items-center bg-slate-950/80 p-0.5 rounded-lg border border-slate-800 gap-0.5">
+                        <button
+                          type="button"
+                          onClick={() => handlePedalPositionSelect('cima')}
+                          className={`px-2 py-1 text-[9px] font-bold rounded-md transition cursor-pointer ${
+                            !isSimulating && currentPedalPos === 'cima'
+                              ? 'bg-cyan-500 text-slate-950 font-extrabold'
+                              : 'text-slate-400 hover:text-slate-200'
+                          }`}
+                          title="Seleciona o quadro de cima (0°) para ajustar e marcar os ângulos"
+                        >
+                          Pedal Cima (0°)
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handlePedalPositionSelect('horizontal')}
+                          className={`px-2 py-1 text-[9px] font-bold rounded-md transition cursor-pointer ${
+                            !isSimulating && currentPedalPos === 'horizontal'
+                              ? 'bg-cyan-500 text-slate-950 font-extrabold'
+                              : 'text-slate-400 hover:text-slate-200'
+                          }`}
+                          title="Seleciona o quadro horizontal (90°) para ajustar e marcar os ângulos"
+                        >
+                          90°
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handlePedalPositionSelect('baixo')}
+                          className={`px-2 py-1 text-[9px] font-bold rounded-md transition cursor-pointer ${
+                            !isSimulating && currentPedalPos === 'baixo'
+                              ? 'bg-cyan-500 text-slate-950 font-extrabold'
+                              : 'text-slate-400 hover:text-slate-200'
+                          }`}
+                          title="Seleciona o quadro de baixo (180°) para ajustar e marcar os ângulos"
+                        >
+                          Pedal Baixo (180°)
+                        </button>
+                      </div>
+                    )}
+
+                    <div className="flex items-center gap-2">
+                      <span className="text-[10px] text-slate-400 font-mono">
+                        Ângulo: <span className="font-bold text-slate-100">{Math.round(pedalingAngle)}°</span>
+                      </span>
+                      <span className="text-[10px] text-emerald-400 font-bold animate-pulse whitespace-nowrap">
+                        ● ATIVO
+                      </span>
+                    </div>
                   </div>
                 </div>
               </div>
 
               {/* Right Column: Interaction Sliders */}
               <div className="lg:col-span-4 bg-white p-6 rounded-2xl border border-slate-100 shadow-xs space-y-6">
+                {/* Mode Selector */}
+                <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100 space-y-3">
+                  <div>
+                    <h4 className="text-xs font-extrabold uppercase tracking-widest text-slate-800 flex items-center gap-1.5">
+                      <span>⚙️ Modo de Simulação</span>
+                    </h4>
+                    <p className="text-[10px] text-slate-400">Escolha como o esqueleto acompanha o movimento</p>
+                  </div>
+                  <div className="grid grid-cols-2 gap-1.5 p-1 bg-slate-200/50 rounded-xl border border-slate-200">
+                    <button
+                      type="button"
+                      onClick={() => setSimulatorMode('custom')}
+                      className={`py-2 px-2 text-[10px] font-bold rounded-lg transition cursor-pointer text-center leading-tight ${
+                        simulatorMode === 'custom'
+                          ? 'bg-slate-900 text-white shadow-sm font-extrabold'
+                          : 'text-slate-500 hover:text-slate-800 hover:bg-slate-200/50'
+                      }`}
+                    >
+                      📺 Calibração de Vídeo
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSimulatorMode('math')}
+                      className={`py-2 px-2 text-[10px] font-bold rounded-lg transition cursor-pointer text-center leading-tight ${
+                        simulatorMode === 'math'
+                          ? 'bg-slate-900 text-white shadow-sm font-extrabold'
+                          : 'text-slate-500 hover:text-slate-800 hover:bg-slate-200/50'
+                      }`}
+                    >
+                      📐 Modelo Geométrico
+                    </button>
+                  </div>
+                  <p className="text-[9px] text-slate-500 leading-relaxed italic">
+                    {simulatorMode === 'custom' 
+                      ? "✓ Sincronizado com os pontos marcados: o esqueleto se move exatamente sobre os membros do ciclista no vídeo." 
+                      : "✓ Simulação biomecânica teórica gerada por equações matemáticas com base na altura do selim e tamanho da pedivela."}
+                  </p>
+                </div>
+
+                {/* Auto-detect & Sync section */}
+                <div className="bg-slate-900 text-white p-4 rounded-2xl border border-slate-800 space-y-4">
+                  <div>
+                    <h4 className="text-xs font-extrabold uppercase tracking-widest text-cyan-400 flex items-center gap-1.5">
+                      <Wand2 className="w-3.5 h-3.5 animate-pulse" />
+                      <span>Inteligência de Alinhamento</span>
+                    </h4>
+                    <p className="text-[10px] text-slate-400">Sincronização automática de tamanho e cadência</p>
+                  </div>
+
+                  <div className="space-y-3">
+                    <button
+                      type="button"
+                      onClick={autoCalibrateOverlay}
+                      disabled={isCalibrating}
+                      className="w-full bg-cyan-500 hover:bg-cyan-600 disabled:bg-slate-800 text-slate-950 disabled:text-slate-500 font-extrabold text-xs py-2.5 px-4 rounded-xl transition flex items-center justify-center gap-2 cursor-pointer shadow-md shadow-cyan-500/10"
+                    >
+                      <Wand2 className="w-4 h-4 shrink-0 animate-pulse" />
+                      <span>{isCalibrating ? "Sincronizando..." : "Auto-Calibrar Escala (Bike)"}</span>
+                    </button>
+
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={saveAlignmentSettings}
+                        className="bg-slate-850 hover:bg-slate-800 text-white font-bold text-xs py-2 px-3 rounded-xl transition flex items-center justify-center gap-1.5 cursor-pointer border border-slate-800 shadow-sm"
+                        title="Salvar escala e posição atuais da bike"
+                      >
+                        <Save className="w-3.5 h-3.5 text-cyan-400" />
+                        <span>Salvar Escala</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={restoreAlignmentSettings}
+                        disabled={savedOverlayScale === null}
+                        className="bg-slate-850 hover:bg-slate-800 disabled:opacity-45 text-white disabled:text-slate-650 font-bold text-xs py-2 px-3 rounded-xl transition flex items-center justify-center gap-1.5 cursor-pointer border border-slate-800 shadow-sm"
+                        title="Restaurar escala e posição salvas anteriormente"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5 text-cyan-400" />
+                        <span>Restaurar</span>
+                      </button>
+                    </div>
+
+                    {showSavedFeedback && (
+                      <div className="flex items-center justify-center gap-1.5 py-1.5 px-2.5 bg-emerald-500/15 rounded-lg border border-emerald-500/25 text-emerald-400 text-[10px] font-semibold animate-pulse">
+                        <Check className="w-3.5 h-3.5 shrink-0" />
+                        Escala e alinhamento salvos!
+                      </div>
+                    )}
+
+                    <div className="flex items-center justify-between bg-slate-950 p-2.5 rounded-xl border border-slate-800">
+                      <div className="flex flex-col">
+                        <span className="text-[11px] font-bold">Cadência Automática</span>
+                        <span className="text-[9px] text-slate-400">Extrair ritmo do vídeo real</span>
+                      </div>
+                      <label className="relative inline-flex items-center cursor-pointer select-none">
+                        <input
+                          type="checkbox"
+                          checked={autoSyncCadence}
+                          onChange={(e) => setAutoSyncCadence(e.target.checked)}
+                          className="sr-only peer"
+                        />
+                        <div className="w-9 h-5 bg-slate-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-slate-400 after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-cyan-500 peer-checked:after:bg-slate-950"></div>
+                      </label>
+                    </div>
+
+                    {autoSyncCadence && attachedVideoUrl && (
+                      <div className="flex items-center justify-center gap-1.5 py-1 px-2.5 bg-emerald-500/10 rounded-lg border border-emerald-500/20 text-emerald-400 text-[10px] font-semibold animate-pulse">
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                        Sincronizador de Cadência Ativo ({simulationCadence} RPM)
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Manual alignment sliders inside the visual intelligence card */}
+                  <div className="border-t border-slate-800/80 pt-3 space-y-2">
+                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Ajustes Manuais (Sobreposição)</span>
+                    
+                    <div className="space-y-2">
+                      {/* Scale Slider */}
+                      <div className="space-y-1">
+                        <div className="flex justify-between text-[10px]">
+                          <span className="text-slate-400">Tamanho do Esqueleto:</span>
+                          <span className="font-mono text-cyan-400 font-bold">{Math.round(overlayScale * 100)}%</span>
+                        </div>
+                        <input
+                          title="Tamanho Esqueleto"
+                          type="range"
+                          min="0.5"
+                          max="2.0"
+                          step="0.02"
+                          value={overlayScale}
+                          onChange={(e) => setOverlayScale(Number(e.target.value))}
+                          className="w-full accent-cyan-400 bg-slate-850 rounded-lg appearance-none h-1 cursor-pointer"
+                        />
+                      </div>
+
+                      {/* Offset X Slider */}
+                      <div className="space-y-1">
+                        <div className="flex justify-between text-[10px]">
+                          <span className="text-slate-400">Posição X (Horizontal):</span>
+                          <span className="font-mono text-cyan-400 font-bold">{overlayX > 0 ? `+${overlayX}` : overlayX}px</span>
+                        </div>
+                        <input
+                          title="Posição X"
+                          type="range"
+                          min="-200"
+                          max="200"
+                          step="1"
+                          value={overlayX}
+                          onChange={(e) => setOverlayX(Number(e.target.value))}
+                          className="w-full accent-cyan-400 bg-slate-850 rounded-lg appearance-none h-1 cursor-pointer"
+                        />
+                      </div>
+
+                      {/* Offset Y Slider */}
+                      <div className="space-y-1">
+                        <div className="flex justify-between text-[10px]">
+                          <span className="text-slate-400">Posição Y (Vertical):</span>
+                          <span className="font-mono text-cyan-400 font-bold">{overlayY > 0 ? `+${overlayY}` : overlayY}px</span>
+                        </div>
+                        <input
+                          title="Posição Y"
+                          type="range"
+                          min="-200"
+                          max="200"
+                          step="1"
+                          value={overlayY}
+                          onChange={(e) => setOverlayY(Number(e.target.value))}
+                          className="w-full accent-cyan-400 bg-slate-850 rounded-lg appearance-none h-1 cursor-pointer"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
                 <div>
                   <h3 className="font-bold text-slate-800 text-lg">Parâmetros Biomecânicos</h3>
                   <p className="text-xs text-slate-400">Dimensões virtuais e cadência do simulador</p>
@@ -2534,19 +3545,14 @@ export default function BikeFitSession({
                   </div>
  
                   {/* Render Thumbnail with markers */}
-                  <div className="relative aspect-[400/320] w-full rounded-2xl overflow-hidden bg-slate-950 border border-slate-800 flex items-center justify-center">
-                    {comparisonPhotoAntes ? (
+                  <div className="relative aspect-[400/320] w-full rounded-2xl overflow-hidden bg-slate-950 bg-[radial-gradient(#1e293b_1px,transparent_1px)] [background-size:16px_16px] border border-slate-800 flex items-center justify-center">
+                    {comparisonPhotoAntes && (
                       <img
                         src={comparisonPhotoAntes}
                         alt="Foto inicial"
-                        className="absolute inset-0 w-full h-full object-cover opacity-60"
+                        className="absolute inset-0 w-full h-full object-contain opacity-60"
                         referrerPolicy="no-referrer"
                       />
-                    ) : (
-                      <div className="absolute inset-0 flex flex-col items-center justify-center text-slate-500 p-8 text-center bg-slate-900/40 space-y-2">
-                        <span className="font-mono text-[10px]">Nenhuma foto de "Antes" submetida para {currentPedalPos === 'baixo' ? 'Posição Baixa' : currentPedalPos === 'horizontal' ? 'Eixo Horizontal (90°)' : 'Posição Alta (Cima)'}.</span>
-                        <span className="text-[9px] bg-slate-950 text-slate-400 px-2 py-1 rounded-md">Envie faturas na aba principal para ver o comparador atualizado.</span>
-                      </div>
                     )}
  
                     <svg viewBox="0 0 400 320" className="absolute inset-0 w-full h-full pointer-events-none">
@@ -2623,19 +3629,14 @@ export default function BikeFitSession({
                   </div>
  
                   {/* Render Thumbnail with markers */}
-                  <div className="relative aspect-[400/320] w-full rounded-2xl overflow-hidden bg-slate-950 border border-slate-800 flex items-center justify-center">
-                    {comparisonPhotoDepois ? (
+                  <div className="relative aspect-[400/320] w-full rounded-2xl overflow-hidden bg-slate-950 bg-[radial-gradient(#1e293b_1px,transparent_1px)] [background-size:16px_16px] border border-slate-800 flex items-center justify-center">
+                    {comparisonPhotoDepois && (
                       <img
                         src={comparisonPhotoDepois}
                         alt="Foto pós ajuste"
-                        className="absolute inset-0 w-full h-full object-cover opacity-60"
+                        className="absolute inset-0 w-full h-full object-contain opacity-60"
                         referrerPolicy="no-referrer"
                       />
-                    ) : (
-                      <div className="absolute inset-0 flex flex-col items-center justify-center text-slate-550 p-8 text-center bg-slate-900/40 space-y-2">
-                        <span className="font-mono text-[10px]">Nenhuma foto de "Após" submetida para {currentPedalPos === 'baixo' ? 'Posição Baixa' : currentPedalPos === 'horizontal' ? 'Eixo Horizontal (90°)' : 'Posição Alta (Cima)'}.</span>
-                        <span className="text-[9px] bg-slate-950 text-slate-400 px-2 py-1 rounded-md">Envie faturas na aba principal para ver o comparador atualizado.</span>
-                      </div>
                     )}
  
                     <svg viewBox="0 0 400 320" className="absolute inset-0 w-full h-full pointer-events-none">
@@ -2643,8 +3644,8 @@ export default function BikeFitSession({
                       <line x1={comparisonLandmarksDepois.shoulder.x} y1={comparisonLandmarksDepois.shoulder.y} x2={comparisonLandmarksDepois.hip.x} y2={comparisonLandmarksDepois.hip.y} className="stroke-emerald-500 stroke-2 opacity-80" />
                       <line x1={comparisonLandmarksDepois.shoulder.x} y1={comparisonLandmarksDepois.shoulder.y} x2={comparisonLandmarksDepois.elbow.x} y2={comparisonLandmarksDepois.elbow.y} className="stroke-emerald-400 stroke-2 opacity-80" />
                       <line x1={comparisonLandmarksDepois.elbow.x} y1={comparisonLandmarksDepois.elbow.y} x2={comparisonLandmarksDepois.wrist.x} y2={comparisonLandmarksDepois.wrist.y} className="stroke-emerald-400 stroke-2 opacity-80" />
-                      <line x1={comparisonLandmarksDepois.hip.x} y1={comparisonLandmarksDepois.hip.y} x2={comparisonLandmarksDepois.knee.x} y2={comparisonLandmarksDepois.knee.y} className="stroke-emerald-550 stroke-2.5 opacity-80" />
-                      <line x1={comparisonLandmarksDepois.knee.x} y1={comparisonLandmarksDepois.knee.y} x2={comparisonLandmarksDepois.ankle.x} y2={comparisonLandmarksDepois.ankle.y} className="stroke-emerald-550 stroke-2.5 opacity-80" />
+                      <line x1={comparisonLandmarksDepois.hip.x} y1={comparisonLandmarksDepois.hip.y} x2={comparisonLandmarksDepois.knee.x} y2={comparisonLandmarksDepois.knee.y} className="stroke-emerald-500 stroke-2.5 opacity-80" />
+                      <line x1={comparisonLandmarksDepois.knee.x} y1={comparisonLandmarksDepois.knee.y} x2={comparisonLandmarksDepois.ankle.x} y2={comparisonLandmarksDepois.ankle.y} className="stroke-emerald-500 stroke-2.5 opacity-80" />
                       <line x1={comparisonLandmarksDepois.ankle.x} y1={comparisonLandmarksDepois.ankle.y} x2={comparisonLandmarksDepois.foot.x} y2={comparisonLandmarksDepois.foot.y} className="stroke-emerald-400 stroke-2 opacity-80" />
 
                       {/* Head circle placeholder for alignment vector */}
@@ -2652,14 +3653,14 @@ export default function BikeFitSession({
                       <line x1={comparisonLandmarksDepois.head.x} y1={comparisonLandmarksDepois.head.y} x2={comparisonLandmarksDepois.shoulder.x} y2={comparisonLandmarksDepois.shoulder.y} className="stroke-emerald-300 stroke-dashed stroke-1 opacity-50" />
 
                       {/* Joint circles */}
-                      <circle cx={comparisonLandmarksDepois.head.x} cy={comparisonLandmarksDepois.head.y} r="3.5" className="fill-emerald-450" />
-                      <circle cx={comparisonLandmarksDepois.shoulder.x} cy={comparisonLandmarksDepois.shoulder.y} r="3.5" className="fill-emerald-450" />
-                      <circle cx={comparisonLandmarksDepois.elbow.x} cy={comparisonLandmarksDepois.elbow.y} r="3.5" className="fill-emerald-450" />
-                      <circle cx={comparisonLandmarksDepois.wrist.x} cy={comparisonLandmarksDepois.wrist.y} r="3.5" className="fill-emerald-450" />
-                      <circle cx={comparisonLandmarksDepois.hip.x} cy={comparisonLandmarksDepois.hip.y} r="3.5" className="fill-emerald-450" />
+                      <circle cx={comparisonLandmarksDepois.head.x} cy={comparisonLandmarksDepois.head.y} r="3.5" className="fill-emerald-400" />
+                      <circle cx={comparisonLandmarksDepois.shoulder.x} cy={comparisonLandmarksDepois.shoulder.y} r="3.5" className="fill-emerald-400" />
+                      <circle cx={comparisonLandmarksDepois.elbow.x} cy={comparisonLandmarksDepois.elbow.y} r="3.5" className="fill-emerald-400" />
+                      <circle cx={comparisonLandmarksDepois.wrist.x} cy={comparisonLandmarksDepois.wrist.y} r="3.5" className="fill-emerald-400" />
+                      <circle cx={comparisonLandmarksDepois.hip.x} cy={comparisonLandmarksDepois.hip.y} r="3.5" className="fill-emerald-400" />
                       <circle cx={comparisonLandmarksDepois.knee.x} cy={comparisonLandmarksDepois.knee.y} r="5" className="fill-emerald-500 stroke-white stroke-[1.5px]" />
-                      <circle cx={comparisonLandmarksDepois.ankle.x} cy={comparisonLandmarksDepois.ankle.y} r="3.5" className="fill-emerald-450" />
-                      <circle cx={comparisonLandmarksDepois.foot.x} cy={comparisonLandmarksDepois.foot.y} r="3.5" className="fill-emerald-450" />
+                      <circle cx={comparisonLandmarksDepois.ankle.x} cy={comparisonLandmarksDepois.ankle.y} r="3.5" className="fill-emerald-400" />
+                      <circle cx={comparisonLandmarksDepois.foot.x} cy={comparisonLandmarksDepois.foot.y} r="3.5" className="fill-emerald-400" />
 
                       {/* Angle Overlay Badges near vertex joints */}
                       <g transform={`translate(${comparisonLandmarksDepois.knee.x - 10}, ${comparisonLandmarksDepois.knee.y - 15})`}>
@@ -3077,22 +4078,29 @@ export default function BikeFitSession({
             </div>
 
             {/* Navigation and Save triggers */}
-            <div className="flex justify-between pt-4 border-t border-slate-100">
+            <div className="flex flex-col sm:flex-row justify-between items-center pt-4 border-t border-slate-100 gap-4">
               <button
                 type="button"
                 onClick={() => setCurrentStep(3)}
-                className="bg-slate-100 hover:bg-slate-200 text-slate-600 font-semibold px-4 py-2.5 rounded-xl text-sm transition flex items-center gap-1 cursor-pointer"
+                className="bg-slate-100 hover:bg-slate-200 text-slate-600 font-semibold px-4 py-2.5 rounded-xl text-sm transition flex items-center gap-1 cursor-pointer w-full sm:w-auto justify-center"
               >
                 <ChevronLeft className="w-4.5 h-4.5" /> Voltar
               </button>
-              <button
-                type="button"
-                onClick={handleSaveAndFinish}
-                className="bg-cyan-500 hover:bg-cyan-600 text-slate-950 font-bold px-6 py-2.5 rounded-xl text-sm transition flex items-center gap-1.5 cursor-pointer shadow-md shadow-cyan-500/25 animate-pulse"
-              >
-                <Save className="w-4.5 h-4.5" />
-                Gravar e Finalizar Laudo
-              </button>
+              
+              <div className="flex flex-col items-end gap-1.5 w-full sm:w-auto">
+                <button
+                  type="button"
+                  onClick={handleSaveAndFinish}
+                  className="bg-cyan-500 hover:bg-cyan-600 text-slate-950 font-bold px-6 py-2.5 rounded-xl text-sm transition flex items-center gap-1.5 cursor-pointer shadow-md shadow-cyan-500/25 animate-pulse w-full sm:w-auto justify-center"
+                >
+                  <Save className="w-4.5 h-4.5" />
+                  Gravar e Finalizar Laudo
+                </button>
+                <span className="text-[10px] text-emerald-600 font-bold flex items-center gap-1 text-right">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping shrink-0"></span>
+                  Sincronização Ativa: As novas medidas serão gravadas no cadastro da bike do atleta.
+                </span>
+              </div>
             </div>
           </div>
         </div>

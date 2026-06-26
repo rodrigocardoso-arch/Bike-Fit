@@ -21,7 +21,8 @@ import {
   ArrowRight,
   Sparkles,
   Mail,
-  Check
+  Check,
+  BookOpen
 } from 'lucide-react';
 
 import Dashboard from './components/Dashboard';
@@ -32,6 +33,7 @@ import PdfReport from './components/PdfReport';
 import AiAdvisor from './components/AiAdvisor';
 import SetupGuide from './components/SetupGuide';
 import MobileCameraBroadcaster from './components/MobileCameraBroadcaster';
+import UserManual from './components/UserManual';
 
 import { Client, Bicycle, FitSession, AuditLog, UserRole, Fitter, AppSettings } from './types';
 import AdminPanel from './components/AdminPanel';
@@ -493,6 +495,25 @@ export default function App() {
       if (resp.ok) {
         const result = await resp.json();
         setSelectedClientId(result.clientId);
+
+        // Auto update the bicycle specs to target recommendations upon fit completion
+        try {
+          await fetch(`/api/bicycles/${newS.bicycleId}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              saddleHeight: newS.targetBikeState.saddleHeight,
+              saddleSetback: newS.targetBikeState.saddleSetback,
+              handlebarHeight: newS.targetBikeState.handlebarHeight,
+              handlebarWidth: newS.targetBikeState.handlebarWidth,
+              stemLength: newS.targetBikeState.stemLength,
+              crankLength: newS.targetBikeState.crankLength
+            })
+          });
+        } catch (bikeErr) {
+          console.error("Erro ao sincronizar especificações da bike:", bikeErr);
+        }
+
         fetchAllData();
         setCurrentView('pdf-report'); // auto render newly printable report!
       }
@@ -505,6 +526,18 @@ export default function App() {
       };
       setSessions(prev => [fallback, ...prev]);
       setSelectedClientId(fallback.clientId);
+      
+      // Local fallback for bicycle update
+      setBicycles(prev => prev.map(b => b.id === newS.bicycleId ? {
+        ...b,
+        saddleHeight: newS.targetBikeState.saddleHeight,
+        saddleSetback: newS.targetBikeState.saddleSetback,
+        handlebarHeight: newS.targetBikeState.handlebarHeight,
+        handlebarWidth: newS.targetBikeState.handlebarWidth,
+        stemLength: newS.targetBikeState.stemLength,
+        crankLength: newS.targetBikeState.crankLength
+      } : b));
+
       setCurrentView('pdf-report');
     }
   };
@@ -927,6 +960,15 @@ export default function App() {
                   Laudo / Relatório PDF
                 </button>
 
+                <button
+                  onClick={() => { setCurrentView('user-manual'); setMobileMenuOpen(false); }}
+                  className={`w-full text-left p-3 rounded-xl text-xs font-bold transition flex items-center gap-3 cursor-pointer ${currentView === 'user-manual' ? 'bg-cyan-50 text-cyan-700 shadow-xs' : 'text-slate-600 hover:bg-slate-50'}`}
+                  id="sidebar-user-manual-btn"
+                >
+                  <BookOpen className="w-4.5 h-4.5" />
+                  Manual do Usuário
+                </button>
+
                 {userRole !== 'client' && (
                   <>
                     <button
@@ -1138,6 +1180,9 @@ export default function App() {
                   selectedClientId={selectedClientId}
                   fitters={fitters}
                 />
+              )}
+              {currentView === 'user-manual' && (
+                <UserManual />
               )}
               {currentView === 'ai-advisor' && userRole !== 'client' && (
                 <AiAdvisor 
