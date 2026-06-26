@@ -11,18 +11,23 @@ datasource db {
 }
 
 model Client {
-  id        String    @id @default(uuid())
-  name      String
-  cpf       String    @unique
-  phone     String
-  email     String    @unique
-  birthDate DateTime
-  notes     String?   @db.Text
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
+  id               String       @id @default(uuid())
+  name             String
+  cpf              String       @unique
+  phone            String
+  email            String       @unique
+  birthDate        DateTime
+  notes            String?      @db.Text
+  gender           String?      // "Masculino", "Feminino", "Outro"
+  sitBonesDistance Float?       // mm
+  shoeSize         Float?       // shoe size
+  photoUrl         String?      @db.LongText
+  videos           String?      @db.LongText // JSON array of videos
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
 
-  bicycles  Bicycle[]
-  sessions  FitSession[]
+  bicycles         Bicycle[]
+  sessions         FitSession[]
 
   @@map("clients")
 }
@@ -44,6 +49,8 @@ model Bicycle {
   handlebarHeight Float?
   pedalType       String       // "Speed", "MTB", "Flat", "Outro"
   shoeType        String       // "Speed", "MTB", "Gravel", "Flat", "Outra"
+  photoUrl        String?      @db.LongText
+  serialNumber    String?
   createdAt       DateTime     @default(now())
   updatedAt       DateTime     @updatedAt
 
