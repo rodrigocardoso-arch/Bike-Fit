@@ -339,27 +339,48 @@ async function runMigrations(conn: any) {
     `);
     console.log("MySQL Migrations: Tabela 'admin_settings' garantida.");
 
-    // 3. Alterações para adicionar fitterId se não existir nas tabelas legado
+    // 3. Alterações para adicionar fitterId e novos campos se não existirem nas tabelas legado
     try {
       await conn.query("ALTER TABLE `clients` ADD COLUMN `fitterId` VARCHAR(191) DEFAULT NULL;");
-      console.log("MySQL Migrations: Coluna fitterId adicionada à tabela clients.");
-    } catch (e) {
-      // Ignora erro se coluna já existe
-    }
+    } catch (e) {}
+
+    try {
+      await conn.query("ALTER TABLE `clients` ADD COLUMN `gender` VARCHAR(191) DEFAULT NULL;");
+    } catch (e) {}
+
+    try {
+      await conn.query("ALTER TABLE `clients` ADD COLUMN `sitBonesDistance` DOUBLE DEFAULT NULL;");
+    } catch (e) {}
+
+    try {
+      await conn.query("ALTER TABLE `clients` ADD COLUMN `shoeSize` DOUBLE DEFAULT NULL;");
+    } catch (e) {}
+
+    try {
+      await conn.query("ALTER TABLE `clients` ADD COLUMN `photoUrl` LONGTEXT DEFAULT NULL;");
+    } catch (e) {}
+
+    try {
+      await conn.query("ALTER TABLE `clients` ADD COLUMN `videos` LONGTEXT DEFAULT NULL;");
+    } catch (e) {}
 
     try {
       await conn.query("ALTER TABLE `bicycles` ADD COLUMN `fitterId` VARCHAR(191) DEFAULT NULL;");
-      console.log("MySQL Migrations: Coluna fitterId adicionada à tabela bicycles.");
-    } catch (e) {
-      // Ignora erro se coluna já existe
-    }
+    } catch (e) {}
+
+    try {
+      await conn.query("ALTER TABLE `bicycles` ADD COLUMN `photoUrl` LONGTEXT DEFAULT NULL;");
+    } catch (e) {}
+
+    try {
+      await conn.query("ALTER TABLE `bicycles` ADD COLUMN `serialNumber` VARCHAR(191) DEFAULT NULL;");
+    } catch (e) {}
 
     try {
       await conn.query("ALTER TABLE `fit_sessions` ADD COLUMN `fitterId` VARCHAR(191) DEFAULT NULL;");
-      console.log("MySQL Migrations: Coluna fitterId adicionada à tabela fit_sessions.");
-    } catch (e) {
-      // Ignora erro se coluna já existe
-    }
+    } catch (e) {}
+
+    console.log("MySQL Migrations: Verificações de colunas concluídas com sucesso.");
 
   } catch (err: any) {
     console.error("MySQL Migrations Error:", err.message);
@@ -438,6 +459,17 @@ async function pullDataFromMySQL(): Promise<DBStructure | null> {
       email: c.email || '',
       birthDate: c.birthDate ? new Date(c.birthDate).toISOString().split('T')[0] : '',
       notes: c.notes || '',
+      gender: c.gender || 'Masculino',
+      sitBonesDistance: c.sitBonesDistance != null ? Number(c.sitBonesDistance) : undefined,
+      shoeSize: c.shoeSize != null ? Number(c.shoeSize) : undefined,
+      photoUrl: c.photoUrl || '',
+      videos: (() => {
+        try {
+          return c.videos ? JSON.parse(c.videos) : [];
+        } catch (e) {
+          return [];
+        }
+      })(),
       createdAt: c.createdAt ? new Date(c.createdAt).toISOString() : new Date().toISOString(),
       fitterId: c.fitterId || ''
     }));
@@ -461,6 +493,8 @@ async function pullDataFromMySQL(): Promise<DBStructure | null> {
       handlebarHeight: b.handlebarHeight != null ? Number(b.handlebarHeight) : undefined,
       pedalType: b.pedalType || 'Speed',
       shoeType: b.shoeType || 'Speed',
+      photoUrl: b.photoUrl || '',
+      serialNumber: b.serialNumber || '',
       fitterId: b.fitterId || ''
     }));
 
@@ -630,10 +664,25 @@ async function forceSyncToMySQL(db: DBStructure) {
     // 1. Clientes
     for (const client of db.clients) {
       await conn.query(
-        `INSERT INTO clients (id, name, cpf, phone, email, birthDate, notes, createdAt, fitterId) 
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) 
-         ON DUPLICATE KEY UPDATE name = VALUES(name), cpf = VALUES(cpf), phone = VALUES(phone), email = VALUES(email), birthDate = VALUES(birthDate), notes = VALUES(notes), fitterId = VALUES(fitterId)`,
-        [client.id, client.name, client.cpf, client.phone, client.email, client.birthDate ? new Date(client.birthDate) : new Date(), client.notes, client.createdAt ? new Date(client.createdAt) : new Date(), client.fitterId || null]
+        `INSERT INTO clients (id, name, cpf, phone, email, birthDate, notes, gender, sitBonesDistance, shoeSize, photoUrl, videos, createdAt, fitterId) 
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) 
+         ON DUPLICATE KEY UPDATE name = VALUES(name), cpf = VALUES(cpf), phone = VALUES(phone), email = VALUES(email), birthDate = VALUES(birthDate), notes = VALUES(notes), gender = VALUES(gender), sitBonesDistance = VALUES(sitBonesDistance), shoeSize = VALUES(shoeSize), photoUrl = VALUES(photoUrl), videos = VALUES(videos), fitterId = VALUES(fitterId)`,
+        [
+          client.id, 
+          client.name, 
+          client.cpf, 
+          client.phone, 
+          client.email, 
+          client.birthDate ? new Date(client.birthDate) : new Date(), 
+          client.notes || null, 
+          client.gender || 'Masculino', 
+          client.sitBonesDistance != null ? Number(client.sitBonesDistance) : null, 
+          client.shoeSize != null ? Number(client.shoeSize) : null, 
+          client.photoUrl || null, 
+          client.videos ? JSON.stringify(client.videos) : '[]',
+          client.createdAt ? new Date(client.createdAt) : new Date(), 
+          client.fitterId || null
+        ]
       );
     }
     const clientIds = db.clients.map(c => c.id);
@@ -646,10 +695,30 @@ async function forceSyncToMySQL(db: DBStructure) {
     // 2. Bicicletas
     for (const bike of db.bicycles) {
       await conn.query(
-        `INSERT INTO bicycles (id, clientId, brand, model, year, size, stack, reach, stemLength, saddleHeight, saddleSetback, crankLength, handlebarWidth, handlebarHeight, pedalType, shoeType, fitterId) 
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) 
-         ON DUPLICATE KEY UPDATE brand = VALUES(brand), model = VALUES(model), year = VALUES(year), size = VALUES(size), stack = VALUES(stack), reach = VALUES(reach), stemLength = VALUES(stemLength), saddleHeight = VALUES(saddleHeight), saddleSetback = VALUES(saddleSetback), crankLength = VALUES(crankLength), handlebarWidth = VALUES(handlebarWidth), handlebarHeight = VALUES(handlebarHeight), pedalType = VALUES(pedalType), shoeType = VALUES(shoeType), fitterId = VALUES(fitterId)`,
-        [bike.id, bike.clientId, bike.brand, bike.model, bike.year, bike.size, bike.stack || null, bike.reach || null, bike.stemLength || null, bike.saddleHeight || null, bike.saddleSetback || null, bike.crankLength || null, bike.handlebarWidth || null, bike.handlebarHeight || null, bike.pedalType, bike.shoeType, bike.fitterId || null]
+        `INSERT INTO bicycles (id, clientId, brand, model, year, size, stack, reach, stemLength, saddleHeight, saddleSetback, crankLength, handlebarWidth, handlebarHeight, pedalType, shoeType, photoUrl, serialNumber, fitterId) 
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) 
+         ON DUPLICATE KEY UPDATE brand = VALUES(brand), model = VALUES(model), year = VALUES(year), size = VALUES(size), stack = VALUES(stack), reach = VALUES(reach), stemLength = VALUES(stemLength), saddleHeight = VALUES(saddleHeight), saddleSetback = VALUES(saddleSetback), crankLength = VALUES(crankLength), handlebarWidth = VALUES(handlebarWidth), handlebarHeight = VALUES(handlebarHeight), pedalType = VALUES(pedalType), shoeType = VALUES(shoeType), photoUrl = VALUES(photoUrl), serialNumber = VALUES(serialNumber), fitterId = VALUES(fitterId)`,
+        [
+          bike.id, 
+          bike.clientId, 
+          bike.brand, 
+          bike.model, 
+          bike.year, 
+          bike.size, 
+          bike.stack || null, 
+          bike.reach || null, 
+          bike.stemLength || null, 
+          bike.saddleHeight || null, 
+          bike.saddleSetback || null, 
+          bike.crankLength || null, 
+          bike.handlebarWidth || null, 
+          bike.handlebarHeight || null, 
+          bike.pedalType, 
+          bike.shoeType, 
+          bike.photoUrl || null, 
+          bike.serialNumber || null, 
+          bike.fitterId || null
+        ]
       );
     }
     const bikeIds = db.bicycles.map(b => b.id);
@@ -900,6 +969,7 @@ app.post('/api/clients', (req, res) => {
     fitterId: req.body.fitterId || '',
     gender: req.body.gender || 'Masculino',
     sitBonesDistance: req.body.sitBonesDistance !== undefined ? Number(req.body.sitBonesDistance) : undefined,
+    shoeSize: req.body.shoeSize !== undefined ? Number(req.body.shoeSize) : undefined,
     videos: req.body.videos || [],
     photoUrl: req.body.photoUrl || ''
   };
@@ -1270,6 +1340,21 @@ app.get('/api/admin/database/export', (req, res) => {
     res.json(db);
   } catch (err: any) {
     res.status(500).json({ error: `Erro ao exportar banco de dados: ${err.message}` });
+  }
+});
+
+app.get('/api/admin/database/schema', (req, res) => {
+  try {
+    const schemaPath = path.join(process.cwd(), 'schema.sql');
+    if (fs.existsSync(schemaPath)) {
+      res.setHeader('Content-Type', 'text/plain');
+      res.setHeader('Content-Disposition', 'attachment; filename=schema.sql');
+      res.sendFile(schemaPath);
+    } else {
+      res.status(404).json({ error: 'Arquivo schema.sql não encontrado.' });
+    }
+  } catch (err: any) {
+    res.status(500).json({ error: `Erro ao exportar o esquema SQL: ${err.message}` });
   }
 });
 
