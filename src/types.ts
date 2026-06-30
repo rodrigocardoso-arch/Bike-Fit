@@ -16,8 +16,18 @@ export interface Client {
   gender?: 'Masculino' | 'Feminino' | 'Outro';
   sitBonesDistance?: number; // mm
   shoeSize?: number; // BR shoe size
+  firstMetatarsal?: number; // mm (distância da ponta ao 1º metatarso)
   videos?: { id: string; url: string; createdAt: string; name?: string; sizeBytes?: number }[];
   photoUrl?: string; // base64 or URL profile photo
+  biometryHeight?: number;
+  biometryWeight?: number;
+  biometryInseam?: number;
+  biometryTrunk?: number;
+  biometryArm?: number;
+  biometryForearm?: number;
+  biometryShoulderWidth?: number;
+  biometryFlexibility?: 'Baixa' | 'Média' | 'Alta';
+  biometryModality?: 'Speed/Road' | 'MTB' | 'Gravel' | 'Triathlon';
 }
 
 export interface Bicycle {
@@ -116,6 +126,7 @@ export interface FitSession {
   photoRear?: string; // base64 or URL
   recommendations: FitRecommendation[];
   fitterComments?: string;
+  fitterObservation?: string;
   fitterSignature?: string;
   createdAt: string;
   fitterId?: string;
@@ -153,6 +164,7 @@ export interface AppSettings {
   smtpSecure?: boolean;
   adminResetToken?: string;
   adminResetTokenExpires?: string;
+  customImages?: Record<string, string>;
 }
 
 export type UserRole = 'admin' | 'fitter' | 'client';

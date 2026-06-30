@@ -4,6 +4,7 @@
  */
 
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { 
   Plus, 
   Search, 
@@ -17,9 +18,12 @@ import {
   Compass,
   FileCheck2,
   AlertCircle,
-  HelpCircle
+  HelpCircle,
+  Upload
 } from 'lucide-react';
 import { Bicycle, Client } from '../types';
+import BikeGeometrySvg from './BikeGeometrySvg';
+
 // @ts-ignore
 import bikeStackImg from '../assets/images/bike_stack_1781800495452.jpg';
 // @ts-ignore
@@ -37,12 +41,25 @@ import bikeHandlebarWidthImg from '../assets/images/bike_handlebar_width_1781800
 // @ts-ignore
 import bikeHandlebarHeightImg from '../assets/images/bike_handlebar_height_1781800479439.jpg';
 
+const GEOMETRY_IMAGES: Record<string, string> = {
+  stack: bikeStackImg,
+  reach: bikeReachImg,
+  stemLength: bikeStemLengthImg,
+  saddleHeight: bikeSaddleHeightImg,
+  saddleSetback: bikeSaddleSetbackImg,
+  crankLength: bikeCrankLengthImg,
+  handlebarWidth: bikeHandlebarWidthImg,
+  handlebarHeight: bikeHandlebarHeightImg,
+};
+
 interface BikeManagerProps {
   bicycles: Bicycle[];
   clients: Client[];
   onAddBicycle: (bike: Omit<Bicycle, 'id'>) => void;
   onUpdateBicycle: (id: string, bike: Partial<Bicycle>) => void;
   onDeleteBicycle: (id: string) => void;
+  settings?: any;
+  onSaveSettings?: (updated: any) => Promise<void> | void;
 }
 
 interface GeometryHelperProps {
@@ -50,37 +67,207 @@ interface GeometryHelperProps {
   desc: string;
   ascii: string;
   align?: 'left' | 'right' | 'center';
-  imageUrl?: string;
+  type?: string;
+  customImages?: Record<string, string>;
+  settings?: any;
+  onSaveSettings?: (updated: any) => Promise<void> | void;
 }
 
-function GeometryHelper({ title, desc, ascii, align = 'center', imageUrl }: GeometryHelperProps) {
+function GeometryHelper({ title, desc, ascii, align = 'center', type, customImages, settings, onSaveSettings }: GeometryHelperProps) {
+  const [isOpen, setIsOpen] = useState(false);
+  const imageSrc = type ? GEOMETRY_IMAGES[type] : undefined;
+  const customImage = type && customImages?.[type];
   return (
     <span className="group relative inline-block select-none ml-1">
-      <HelpCircle className="w-3.5 h-3.5 text-cyan-500 hover:text-cyan-400 cursor-pointer inline-block align-middle transform transition-all duration-150 hover:scale-115" />
-      <span className={`pointer-events-none absolute bottom-full mb-2 w-72 bg-slate-900 border border-cyan-500/30 p-3.5 rounded-2xl shadow-2xl text-slate-100 text-xs font-normal transition-all duration-200 opacity-0 transform translate-y-1 group-hover:opacity-100 group-hover:translate-y-0 group-hover:pointer-events-auto z-50 flex flex-col gap-2 ${
-        align === 'left' ? 'right-0' :
-        align === 'right' ? 'left-0' :
-        'left-1/2 -translate-x-1/2'
-      }`}>
-        <span className="font-bold text-cyan-400 border-b border-cyan-500/15 pb-1 flex items-center gap-1.5 font-sans whitespace-nowrap normal-case text-xs">
-          <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse"></span>
-          Como medir: {title}
-        </span>
-        <span className="text-slate-300 font-sans text-[11px] leading-relaxed normal-case">
-          {desc}
-        </span>
-        {imageUrl && (
-          <img 
-            src={imageUrl} 
-            alt={title} 
-            className="w-full h-auto max-h-32 object-contain bg-white rounded-xl border border-cyan-500/20 p-1.5 select-none" 
-            referrerPolicy="no-referrer" 
-          />
-        )}
-        <pre className="font-mono text-[9px] leading-[11px] text-cyan-300 bg-slate-950/95 border border-cyan-500/20 py-2 px-3 rounded-xl select-none normal-case">
-          {ascii}
-        </pre>
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          e.preventDefault();
+          setIsOpen(true);
+        }}
+        className="text-cyan-500 hover:text-cyan-400 cursor-pointer flex items-center justify-center p-0.5 rounded-full focus:outline-none transition-all duration-150 hover:scale-115"
+      >
+        <HelpCircle className="w-3.5 h-3.5" />
+      </button>
+
+      {/* Subtle hover info tooltip */}
+      <span className="pointer-events-none absolute bottom-full mb-2 left-1/2 -translate-x-1/2 w-48 bg-slate-900 border border-slate-800 text-[10px] text-center text-cyan-300 py-1.5 px-2 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity duration-200 z-[9999] whitespace-nowrap shadow-lg">
+        Clique para ver guia de medição
       </span>
+
+      {/* Modal Guide */}
+      {isOpen && createPortal(
+        <div 
+          className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-[99999] flex items-center justify-center p-4 transition-all duration-205"
+          onClick={(e) => {
+            e.stopPropagation();
+            e.preventDefault();
+            setIsOpen(false);
+          }}
+        >
+          <div 
+            className="bg-slate-900 border border-slate-800 rounded-3xl p-6 max-w-md w-full shadow-2xl relative flex flex-col gap-4 max-h-[90vh] overflow-y-auto text-left"
+            onClick={(e) => e.stopPropagation()} // Prevent close on card click
+          >
+            {/* Header */}
+            <div className="flex items-center justify-between border-b border-cyan-500/15 pb-3">
+              <span className="font-bold text-cyan-400 flex items-center gap-2 font-sans normal-case text-base">
+                <span className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></span>
+                Guia: {title}
+              </span>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  e.preventDefault();
+                  setIsOpen(false);
+                }}
+                className="text-slate-400 hover:text-white bg-slate-800/60 hover:bg-slate-800 p-2 rounded-xl transition cursor-pointer focus:outline-none"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Description */}
+            <p className="text-slate-200 font-sans text-sm leading-relaxed normal-case">
+              {desc}
+            </p>
+
+            {/* Realistic Image Showcase (with support for admin uploaded custom images) */}
+            {customImage ? (
+              <div className="bg-white rounded-2xl border-2 border-cyan-500/10 p-2 flex items-center justify-center overflow-hidden shadow-inner max-h-64">
+                <img 
+                  src={customImage} 
+                  alt={title} 
+                  className="max-h-60 w-auto object-contain rounded-xl select-none" 
+                  referrerPolicy="no-referrer" 
+                />
+              </div>
+            ) : type ? (
+              <div className="bg-white rounded-2xl border-2 border-cyan-500/10 p-2 flex items-center justify-center overflow-hidden shadow-inner">
+                <BikeGeometrySvg type={type} className="w-full h-44" theme="illustration" />
+              </div>
+            ) : imageSrc ? (
+              <div className="bg-white rounded-2xl border-2 border-cyan-500/10 p-2 flex items-center justify-center overflow-hidden shadow-inner max-h-64">
+                <img 
+                  src={imageSrc} 
+                  alt={title} 
+                  className="max-h-60 w-auto object-contain rounded-xl select-none" 
+                  referrerPolicy="no-referrer" 
+                  onError={(e) => {
+                    // Fallback to show an elegant placeholder or icon if load fails
+                    (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1485965120184-e220f721d03e?w=500&auto=format&fit=crop';
+                  }}
+                />
+              </div>
+            ) : null}
+
+            {/* Direct Image Upload inside Helper */}
+            {onSaveSettings && type && (
+              <div className="border-t border-slate-800/60 pt-3 mt-1 flex flex-col gap-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Customizar Imagem</span>
+                  {customImage && (
+                    <button
+                      type="button"
+                      onClick={async (e) => {
+                        e.stopPropagation();
+                        e.preventDefault();
+                        if (confirm(`Remover imagem customizada de "${title}" e voltar ao padrão?`)) {
+                          const updatedCustomImages = { ...(customImages || {}) };
+                          delete updatedCustomImages[type];
+                          try {
+                            await onSaveSettings({
+                              ...settings,
+                              customImages: updatedCustomImages
+                            });
+                          } catch (err) {
+                            console.error(err);
+                          }
+                        }
+                      }}
+                      className="text-[10px] text-rose-400 hover:text-rose-300 transition font-bold"
+                    >
+                      Resetar p/ Padrão
+                    </button>
+                  )}
+                </div>
+                
+                <label className="bg-slate-800 hover:bg-slate-750 border border-slate-700 text-cyan-400 hover:text-cyan-300 font-extrabold py-2 px-3 rounded-xl text-xs transition cursor-pointer flex items-center justify-center gap-2 select-none shadow-sm">
+                  <Upload className="w-4 h-4 text-cyan-500" />
+                  <span>{customImage ? 'Substituir Imagem do Guia' : 'Enviar Imagem do Guia'}</span>
+                  <input 
+                    type="file" 
+                    accept="image/*"
+                    className="hidden"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (file) {
+                        if (file.size > 5 * 1024 * 1024) {
+                          alert('O tamanho do arquivo excede o limite de 5MB.');
+                          return;
+                        }
+                        const validTypes = ['image/png', 'image/jpeg', 'image/jpg', 'image/svg+xml'];
+                        if (!validTypes.includes(file.type)) {
+                          alert('Formato inválido. Selecione uma imagem (PNG, JPG, SVG).');
+                          return;
+                        }
+                        const reader = new FileReader();
+                        reader.onload = async (ev) => {
+                          const base64 = ev.target?.result as string;
+                          const updatedCustomImages = { ...(customImages || {}), [type]: base64 };
+                          try {
+                            await onSaveSettings({
+                              ...settings,
+                              customImages: updatedCustomImages
+                            });
+                          } catch (err) {
+                            alert('Erro ao salvar imagem customizada.');
+                          }
+                        };
+                        reader.readAsDataURL(file);
+                      }
+                    }}
+                  />
+                </label>
+              </div>
+            )}
+
+            {/* ASCII visualization representation */}
+            {ascii && (
+              <div className="flex flex-col gap-1.5">
+                <span className="text-[10px] font-bold text-slate-400 uppercase">Esquema Técnico:</span>
+                <pre className="font-mono text-[10px] leading-[13px] text-cyan-300 bg-slate-950 border border-slate-850 py-2.5 px-3.5 rounded-2xl select-none normal-case overflow-x-auto">
+                  {ascii}
+                </pre>
+              </div>
+            )}
+
+            {/* Practical tip box */}
+            <div className="bg-cyan-500/10 border border-cyan-500/20 rounded-2xl p-4 text-xs text-cyan-300 leading-relaxed font-sans normal-case">
+              <span className="font-bold text-cyan-400 block mb-1">💡 Dica Prática:</span>
+              Use uma trena ou fita métrica de precisão. Certifique-se de posicionar a bicicleta em nível para que as medidas horizontais (Reach, Recuo) e verticais (Stack, Altura) não fiquem distorcidas.
+            </div>
+
+            {/* Action buttons */}
+            <div className="flex justify-end pt-2">
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  e.preventDefault();
+                  setIsOpen(false);
+                }}
+                className="bg-gradient-to-r from-cyan-500 to-blue-500 hover:from-cyan-400 hover:to-blue-400 text-white font-bold py-2.5 px-6 rounded-2xl transition-all shadow-lg shadow-cyan-500/20 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500/50 cursor-pointer"
+              >
+                Entendi, Fechar
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
     </span>
   );
 }
@@ -90,11 +277,15 @@ export default function BikeManager({
   clients,
   onAddBicycle,
   onUpdateBicycle,
-  onDeleteBicycle
+  onDeleteBicycle,
+  settings,
+  onSaveSettings
 }: BikeManagerProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [isAdding, setIsAdding] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+
+  const customImages = settings?.customImages || {};
 
   // Form states
   const [clientId, setClientId] = useState('');
@@ -466,7 +657,10 @@ export default function BikeManager({
               </h3>
               <button 
                 type="button"
-                onClick={() => setIsAdding(false)}
+                onClick={() => {
+                  setIsAdding(false);
+                  setEditingId(null);
+                }}
                 className="text-slate-400 hover:text-white transition p-2 cursor-pointer rounded-lg hover:bg-slate-800/60 flex items-center justify-center"
                 title="Fechar"
               >
@@ -681,7 +875,10 @@ export default function BikeManager({
                         desc="Distância vertical entre o centro do movimento central e o topo do tubo da caixa de direção. Define a altura da frente do quadro." 
                         ascii={`(Direção) [D]────┐\n           │     │\n           │     │ <─ STACK (Vertical)\n           │     │\n (Mov.C.)  └────[C]`} 
                         align="right"
-                        imageUrl={bikeStackImg}
+                        type="stack"
+                        customImages={customImages}
+                        settings={settings}
+                        onSaveSettings={onSaveSettings}
                       />
                     </label>
                     <input
@@ -701,7 +898,10 @@ export default function BikeManager({
                         desc="Distância horizontal entre o centro do movimento central e o topo da caixa de direção. Mede o alcance do quadro sem contar a mesa." 
                         ascii={`(Direção) [D] <── REACH (Horiz.) ──┐\n                                   │\n                                  [C] (Mov.C.)`} 
                         align="right"
-                        imageUrl={bikeReachImg}
+                        type="reach"
+                        customImages={customImages}
+                        settings={settings}
+                        onSaveSettings={onSaveSettings}
                       />
                     </label>
                     <input
@@ -721,7 +921,10 @@ export default function BikeManager({
                         desc="Comprimento da mesa. Meça de centro-a-centro: do parafuso da tampa da caixa de direção até o centro de fixação do guidão." 
                         ascii={`(Garfo) ─ (•)══════════(•) ─ (Guidão)\n            ^─── COMPRIMENTO ───^`} 
                         align="left"
-                        imageUrl={bikeStemLengthImg}
+                        type="stemLength"
+                        customImages={customImages}
+                        settings={settings}
+                        onSaveSettings={onSaveSettings}
                       />
                     </label>
                     <input
@@ -741,7 +944,10 @@ export default function BikeManager({
                         desc="Distância ao longo do tubo de selim: partindo do centro do movimento central até a superfície superior média do selim." 
                         ascii={`      [Selim] ═══\n         /\n        / <── ALTURA (Linear)\n       /\n     [C] (Mov. Central)`} 
                         align="left"
-                        imageUrl={bikeSaddleHeightImg}
+                        type="saddleHeight"
+                        customImages={customImages}
+                        settings={settings}
+                        onSaveSettings={onSaveSettings}
                       />
                     </label>
                     <input
@@ -763,7 +969,10 @@ export default function BikeManager({
                         desc="Distância horizontal entre a ponta anterior do selim e a linha vertical imaginária que passa pelo centro do movimento central." 
                         ascii={`     [Selim] ════ <─ RECUO (Horizontal)\n                | \n                | \n               [C] (Mov. Central)`} 
                         align="right"
-                        imageUrl={bikeSaddleSetbackImg}
+                        type="saddleSetback"
+                        customImages={customImages}
+                        settings={settings}
+                        onSaveSettings={onSaveSettings}
                       />
                     </label>
                     <input
@@ -788,7 +997,10 @@ export default function BikeManager({
                         desc="Distância entre o centro de rotação do movimento central e o centro do eixo do pedal. Esta medida está gravada no verso do braço." 
                         ascii={`(Mov.C.) [C]═══════════[P] (Pedal)\n          ^── PEDIVELA ──^`} 
                         align="right"
-                        imageUrl={bikeCrankLengthImg}
+                        type="crankLength"
+                        customImages={customImages}
+                        settings={settings}
+                        onSaveSettings={onSaveSettings}
                       />
                     </label>
                     <input
@@ -808,7 +1020,10 @@ export default function BikeManager({
                         desc="Speed/Road: meça centro-a-centro do tubo na área dos trocadores. MTB: meça a largura total da barra de ponta a ponta." 
                         ascii={`   (Extremo) [•]======================[•]\n                ^─── LARGURA total ───^`} 
                         align="left"
-                        imageUrl={bikeHandlebarWidthImg}
+                        type="handlebarWidth"
+                        customImages={customImages}
+                        settings={settings}
+                        onSaveSettings={onSaveSettings}
                       />
                     </label>
                     <input
@@ -828,7 +1043,10 @@ export default function BikeManager({
                         desc="Distância vertical paralela partindo do solo (ou do plano horizontal de referência) até a linha central do guidão." 
                         ascii={`               [Guidão] ===\n                  │\n                  │ <── ALTURA (Vertical)\n                  │\n             ============= (Solo)`} 
                         align="left"
-                        imageUrl={bikeHandlebarHeightImg}
+                        type="handlebarHeight"
+                        customImages={customImages}
+                        settings={settings}
+                        onSaveSettings={onSaveSettings}
                       />
                     </label>
                     <input

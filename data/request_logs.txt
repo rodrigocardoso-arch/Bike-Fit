@@ -1,0 +1,4 @@
+[2026-06-27T15:24:01.806Z] REQUEST: GET /src/assets/images/bike_saddle_height_1781800433470.jpg | Headers: {"host":"localhost:3000","connection":"keep-alive"}
+[2026-06-27T15:24:01.808Z] REQUEST: GET /assets/images/bike_saddle_height_1781800433470.jpg | Headers: {"host":"localhost:3000","connection":"keep-alive"}
+[2026-06-27T15:24:01.809Z] REQUEST: GET /assets/bike_saddle_height_1781800433470-CDAKSqxV.jpg | Headers: {"host":"localhost:3000","connection":"keep-alive"}
+[2026-06-27T15:24:01.809Z] REQUEST: GET /dist/assets/bike_saddle_height_1781800433470-CDAKSqxV.jpg | Headers: {"host":"localhost:3000","connection":"keep-alive"}

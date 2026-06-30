@@ -23,6 +23,15 @@ model Client {
   shoeSize         Float?       // shoe size
   photoUrl         String?      @db.LongText
   videos           String?      @db.LongText // JSON array of videos
+  biometryHeight        Float?
+  biometryWeight        Float?
+  biometryInseam        Float?
+  biometryTrunk         Float?
+  biometryArm           Float?
+  biometryForearm       Float?
+  biometryShoulderWidth Float?
+  biometryFlexibility   String?
+  biometryModality      String?
   createdAt        DateTime     @default(now())
   updatedAt        DateTime     @updatedAt
 

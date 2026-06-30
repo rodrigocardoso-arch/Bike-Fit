@@ -23,7 +23,8 @@ import {
   X,
   Check,
   Database,
-  Download
+  Download,
+  HelpCircle
 } from 'lucide-react';
 import { Fitter, AppSettings } from '../types';
 
@@ -72,6 +73,10 @@ export default function AdminPanel({
   const [testingSmtp, setTestingSmtp] = useState(false);
   const [importingDb, setImportingDb] = useState(false);
 
+  // Guide images management state
+  const [guideTab, setGuideTab] = useState<'bike' | 'biometry'>('bike');
+  const [customImages, setCustomImages] = useState<Record<string, string>>(settings.customImages || {});
+
   useEffect(() => {
     setLogoUrl(settings.logoUrl || '');
     setLogoBase64(settings.logoBase64 || '');
@@ -82,6 +87,7 @@ export default function AdminPanel({
     setSmtpPass(settings.smtpPass || '');
     setSmtpFrom(settings.smtpFrom || '');
     setSmtpSecure(settings.smtpSecure ?? true);
+    setCustomImages(settings.customImages || {});
   }, [settings]);
 
   const handleExportDb = () => {
@@ -633,6 +639,173 @@ export default function AdminPanel({
               >
                 Resetar Padrão
               </button>
+            </div>
+          </div>
+
+          {/* Custom Guide Images Management (Print 1, 2, 3, 4) */}
+          <div className="bg-white rounded-2xl border border-slate-100 p-6 space-y-6 text-slate-800 animate-fade-in" id="custom-guide-images-card">
+            <div className="flex items-center gap-2 border-b border-slate-100 pb-4">
+              <Image className="w-5 h-5 text-cyan-600" />
+              <h3 className="font-bold text-slate-800 text-lg">Imagens dos Guias de Medição</h3>
+            </div>
+
+            <p className="text-xs text-slate-500 leading-relaxed">
+              Personalize as ilustrações de apoio exibidas ao clicar na interrogação (<HelpCircle className="w-3 text-cyan-500 inline" />) de cada campo de medição. Se não configurar uma imagem, o sistema exibirá as ilustrações técnicas padrão.
+            </p>
+
+            {/* Sub Tabs */}
+            <div className="flex border-b border-slate-100 pb-2 gap-4">
+              <button
+                type="button"
+                onClick={() => setGuideTab('bike')}
+                className={`text-xs font-bold pb-2 border-b-2 transition-all cursor-pointer ${
+                  guideTab === 'bike' 
+                    ? 'border-cyan-600 text-cyan-600' 
+                    : 'border-transparent text-slate-400 hover:text-slate-600'
+                }`}
+              >
+                Cadastro da Bike (Print 1 & 2)
+              </button>
+              <button
+                type="button"
+                onClick={() => setGuideTab('biometry')}
+                className={`text-xs font-bold pb-2 border-b-2 transition-all cursor-pointer ${
+                  guideTab === 'biometry' 
+                    ? 'border-cyan-600 text-cyan-600' 
+                    : 'border-transparent text-slate-400 hover:text-slate-600'
+                }`}
+              >
+                Ficha Antropométrica (Print 3 & 4)
+              </button>
+            </div>
+
+            {/* List of Fields */}
+            <div className="space-y-3 max-h-[420px] overflow-y-auto pr-1">
+              {(guideTab === 'bike' ? [
+                { key: 'stack', label: 'STACK (CENTRO P/ GUIDÃO H)' },
+                { key: 'reach', label: 'REACH (CENTRO P/ GUIDÃO V)' },
+                { key: 'stemLength', label: 'MESA / AVANÇO' },
+                { key: 'saddleHeight', label: 'ALTURA DO SELIM' },
+                { key: 'saddleSetback', label: 'RECUO DO SELIM' },
+                { key: 'crankLength', label: 'PEDIVELA' },
+                { key: 'handlebarWidth', label: 'LARGURA DO GUIDÃO' },
+                { key: 'handlebarHeight', label: 'ALTURA DO GUIDÃO' },
+              ] : [
+                { key: 'height', label: 'ALTURA TOTAL' },
+                { key: 'inseam', label: 'CAVALO / INSEAM' },
+                { key: 'torso', label: 'TRONCO / TORSO' },
+                { key: 'arm', label: 'COMPRIMENTO DO BRAÇO' },
+                { key: 'forearm', label: 'ANTEBRAÇO' },
+                { key: 'shoulder', label: 'LARGURA DO OMBRO' },
+                { key: 'firstMetatarsal', label: '1º METATARSO (PONTA AO DEDÃO)' },
+              ]).map((field) => {
+                const imgBase64 = customImages[field.key];
+                return (
+                  <div key={field.key} className="border border-slate-100 rounded-xl p-3 bg-slate-50/50 flex items-center justify-between gap-4 transition hover:shadow-2xs">
+                    <div className="space-y-1.5 flex-1 min-w-0">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="font-bold text-slate-750 text-xs truncate uppercase tracking-tight">{field.label}</span>
+                        {imgBase64 ? (
+                          <span className="bg-emerald-50 text-emerald-600 text-[8px] font-bold px-1.5 py-0.5 rounded-full border border-emerald-100 uppercase shrink-0">
+                            Customizado
+                          </span>
+                        ) : (
+                          <span className="bg-slate-200/60 text-slate-500 text-[8px] font-bold px-1.5 py-0.5 rounded-full uppercase shrink-0">
+                            Padrão
+                          </span>
+                        )}
+                      </div>
+                      
+                      {/* Upload and Reset buttons */}
+                      <div className="flex items-center gap-2">
+                        <label className="bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 font-bold py-1 px-2 rounded-lg text-[9px] transition cursor-pointer flex items-center gap-1 select-none w-fit border border-slate-200 shadow-3xs">
+                          <UploadCloud className="w-3.5 h-3.5 text-cyan-600" />
+                          <span>Selecionar Imagem</span>
+                          <input 
+                            type="file" 
+                            accept="image/*"
+                            className="hidden"
+                            onChange={async (e) => {
+                              const file = e.target.files?.[0];
+                              if (file) {
+                                if (file.size > 5 * 1024 * 1024) {
+                                  setErrorMsg('O tamanho do arquivo excede o limite de 5MB.');
+                                  return;
+                                }
+                                const validTypes = ['image/png', 'image/jpeg', 'image/jpg', 'image/svg+xml'];
+                                if (!validTypes.includes(file.type)) {
+                                  setErrorMsg('Formato inválido. Selecione uma imagem (PNG, JPG, SVG).');
+                                  return;
+                                }
+                                const reader = new FileReader();
+                                reader.onload = async (ev) => {
+                                  const base64 = ev.target?.result as string;
+                                  const updated = { ...customImages, [field.key]: base64 };
+                                  setCustomImages(updated);
+                                  try {
+                                    await onSaveSettings({
+                                      ...settings,
+                                      customImages: updated
+                                    });
+                                    setSuccessMsg(`Imagem de apoio para "${field.label}" atualizada com sucesso!`);
+                                    setTimeout(() => setSuccessMsg(''), 4000);
+                                  } catch (err) {
+                                    setErrorMsg('Erro ao salvar as configurações.');
+                                  }
+                                };
+                                reader.readAsDataURL(file);
+                              }
+                            }}
+                          />
+                        </label>
+
+                        {imgBase64 && (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              if (confirm(`Deseja remover a imagem de apoio customizada para "${field.label}"?`)) {
+                                const updated = { ...customImages };
+                                delete updated[field.key];
+                                setCustomImages(updated);
+                                try {
+                                  await onSaveSettings({
+                                    ...settings,
+                                    customImages: updated
+                                  });
+                                  setSuccessMsg(`Imagem restaurada para o padrão com sucesso.`);
+                                  setTimeout(() => setSuccessMsg(''), 4000);
+                                } catch (err) {
+                                  setErrorMsg('Erro ao salvar as configurações.');
+                                }
+                              }
+                            }}
+                            className="bg-rose-50 hover:bg-rose-100 text-rose-600 px-2 py-1 rounded-lg transition text-[9px] flex items-center gap-0.5 font-bold cursor-pointer border border-rose-100"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>Remover</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Preview Thumbnail */}
+                    <div className="w-11 h-11 rounded-lg border border-slate-200 bg-slate-900 overflow-hidden shrink-0 flex items-center justify-center p-0.5 relative">
+                      {imgBase64 ? (
+                        <img 
+                          src={imgBase64} 
+                          alt="Thumbnail" 
+                          className="w-full h-full object-contain rounded" 
+                          referrerPolicy="no-referrer"
+                        />
+                      ) : (
+                        <div className="text-[9px] text-slate-500 font-mono font-bold">
+                          {field.key.substring(0, 3).toUpperCase()}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </div>
 

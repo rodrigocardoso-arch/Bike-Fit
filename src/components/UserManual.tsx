@@ -89,38 +89,62 @@ export default function UserManual() {
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = 'pt-BR';
     
-    // Try to find the absolute best, most natural pt-BR voice
+    // Try to find the absolute best, most natural pt-BR male voice
     const voices = window.speechSynthesis.getVoices();
     
-    // Prioritize natural/neural voices, then Google Online voices, then standard high-quality OS voices
     const ptBRVoices = voices.filter(v => {
       const locale = v.lang.toLowerCase().replace('_', '-');
       return locale === 'pt-br' || locale.startsWith('pt-br');
     });
 
-    const sortedVoices = [...ptBRVoices].sort((a, b) => {
-      const aName = a.name.toLowerCase();
-      const bName = b.name.toLowerCase();
+    const getVoiceScore = (voice: SpeechSynthesisVoice): number => {
+      const name = voice.name.toLowerCase();
+      let score = 0;
+
+      // Brazilian Portuguese male voice names/keywords to prioritize
+      const maleKeywords = [
+        'felipe', 'daniel', 'fábio', 'fabio', 'julio', 'júlio', 
+        'antonio', 'antônio', 'humberto', 'ricardo', 'manoel', 
+        'francisco', 'male', 'masculino', 'homem', 'guy', 'man'
+      ];
       
-      // Rank 1: Neural / Natural Microsoft voices
-      const aNatural = aName.includes('natural') || aName.includes('neural');
-      const bNatural = bName.includes('natural') || bName.includes('neural');
-      if (aNatural && !bNatural) return -1;
-      if (!aNatural && bNatural) return 1;
+      // Brazilian Portuguese female voice names/keywords to deprioritize
+      const femaleKeywords = [
+        'luciana', 'joana', 'maria', 'francisca', 'heloisa', 'heloísa', 
+        'vitória', 'vitoria', 'yasmin', 'leticia', 'letícia', 
+        'leila', 'elsa', 'female', 'feminino', 'mulher'
+      ];
 
-      // Rank 2: Google Online voices
-      const aGoogle = aName.includes('google');
-      const bGoogle = bName.includes('google');
-      if (aGoogle && !bGoogle) return -1;
-      if (!aGoogle && bGoogle) return 1;
+      const isMale = maleKeywords.some(kw => name.includes(kw));
+      const isFemale = femaleKeywords.some(kw => name.includes(kw));
 
-      // Rank 3: Apple premium voices (Luciana, Joana, Felipe)
-      const aPremium = aName.includes('luciana') || aName.includes('joana') || aName.includes('felipe') || aName.includes('daniel');
-      const bPremium = bName.includes('luciana') || bName.includes('joana') || bName.includes('felipe') || bName.includes('daniel');
-      if (aPremium && !bPremium) return -1;
-      if (!aPremium && bPremium) return 1;
+      // Strongly prefer male voices over female voices
+      if (isMale && !isFemale) {
+        score += 1000;
+      } else if (isFemale) {
+        score -= 500;
+      }
 
-      return 0;
+      // We strongly prefer Neural / Natural voices (e.g. Edge/Microsoft and other modern online voices)
+      if (name.includes('natural') || name.includes('neural')) {
+        score += 500;
+      }
+
+      // Google online voices are high quality
+      if (name.includes('google')) {
+        score += 200;
+      }
+
+      // Apple Felipe or Apple Daniel are great premium local male voices
+      if (name.includes('felipe') || name.includes('daniel')) {
+        score += 300;
+      }
+
+      return score;
+    };
+
+    const sortedVoices = [...ptBRVoices].sort((a, b) => {
+      return getVoiceScore(b) - getVoiceScore(a);
     });
 
     const ptVoice = sortedVoices[0] || voices.find(v => v.lang.toLowerCase().startsWith('pt'));
@@ -128,10 +152,10 @@ export default function UserManual() {
       utterance.voice = ptVoice;
     }
     
-    // A calmer, slightly slower speed (0.95 - 0.98) feels much less rushed and more empathetic/friendly
-    utterance.rate = 0.96; 
-    // A slightly elevated pitch (1.02) makes the speaker sound warmer and more approachable
-    utterance.pitch = 1.02;
+    // Rate: Calm, patient, and corporate high-quality training pace
+    utterance.rate = 0.90; 
+    // Pitch: Slightly deeper, warmer grave-medium voice (Discovery Channel / NatGeo style)
+    utterance.pitch = 0.90;
     
     utterance.onstart = () => {
       setIsPlayingVoice(true);

@@ -23,7 +23,7 @@ import {
   HelpCircle,
   BookOpen
 } from 'lucide-react';
-import { Client } from '../types';
+import { Client, AppSettings } from '../types';
 
 interface ClientManagerProps {
   clients: Client[];
@@ -32,6 +32,7 @@ interface ClientManagerProps {
   onDeleteClient: (id: string) => void;
   onSelectClient: (id: string) => void;
   onNavigate: (view: string) => void;
+  settings?: AppSettings;
 }
 
 export default function ClientManager({
@@ -40,7 +41,8 @@ export default function ClientManager({
   onUpdateClient,
   onDeleteClient,
   onSelectClient,
-  onNavigate
+  onNavigate,
+  settings
 }: ClientManagerProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [isAdding, setIsAdding] = useState(false);
@@ -59,7 +61,9 @@ export default function ClientManager({
   const [gender, setGender] = useState<'Masculino' | 'Feminino' | 'Outro'>('Masculino');
   const [sitBonesDistance, setSitBonesDistance] = useState<number | ''>('');
   const [shoeSize, setShoeSize] = useState<number | ''>('');
+  const [firstMetatarsal, setFirstMetatarsal] = useState<number | ''>('');
   const [photoUrl, setPhotoUrl] = useState('');
+  const [showMetatarsalHelp, setShowMetatarsalHelp] = useState(false);
 
   // Local validation error state
   const [errorMsg, setErrorMsg] = useState('');
@@ -105,6 +109,7 @@ export default function ClientManager({
     setGender('Masculino');
     setSitBonesDistance('');
     setShoeSize('');
+    setFirstMetatarsal('');
     setPhotoUrl('');
     setErrorMsg('');
     setEditingId(null);
@@ -147,6 +152,7 @@ export default function ClientManager({
     setGender(client.gender || 'Masculino');
     setSitBonesDistance(client.sitBonesDistance !== undefined ? client.sitBonesDistance : '');
     setShoeSize(client.shoeSize !== undefined ? client.shoeSize : '');
+    setFirstMetatarsal(client.firstMetatarsal !== undefined ? client.firstMetatarsal : '');
     setPhotoUrl(client.photoUrl || '');
     setErrorMsg('');
     setEditingId(client.id);
@@ -180,6 +186,7 @@ export default function ClientManager({
       gender,
       sitBonesDistance: sitBonesDistance !== '' ? Number(sitBonesDistance) : undefined,
       shoeSize: shoeSize !== '' ? Number(shoeSize) : undefined,
+      firstMetatarsal: firstMetatarsal !== '' ? Number(firstMetatarsal) : undefined,
       photoUrl
     };
 
@@ -277,6 +284,11 @@ export default function ClientManager({
                                 Sapatilha: {client.shoeSize} BR
                               </span>
                             )}
+                            {client.firstMetatarsal && (
+                              <span className="text-[10px] px-2 py-0.5 font-bold bg-cyan-50 text-cyan-700 border border-cyan-200 rounded-sm" title="Distância do 1º Metatarso (mm) (Ponta ao Dedão)">
+                                Metatarso: {client.firstMetatarsal} mm
+                              </span>
+                            )}
                           </div>
                           {client.notes && (
                             <div className="text-slate-400 text-xs mt-1 truncate max-w-xs">{client.notes}</div>
@@ -370,12 +382,11 @@ export default function ClientManager({
               <h3 className="font-bold text-lg">{editingId ? 'Editar Cadastro de Ciclista' : 'Cadastrar Novo Ciclista'}</h3>
               <button 
                 type="button"
-                onClick={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
+                onClick={() => {
                   setIsAdding(false);
+                  setEditingId(null);
                 }}
-                className="text-slate-400 hover:text-white transition p-2 cursor-pointer rounded-lg hover:bg-slate-800/60 flex items-center justify-center relative z-50"
+                className="text-slate-400 hover:text-white transition p-2 cursor-pointer rounded-lg hover:bg-slate-800/60 flex items-center justify-center"
                 title="Fechar"
               >
                 <X className="w-5 h-5" />
@@ -493,7 +504,7 @@ export default function ClientManager({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
                 <div className="space-y-1">
                   <label className="text-xs font-bold text-slate-500 uppercase">Gênero Biológico *</label>
                   <select
@@ -545,6 +556,32 @@ export default function ClientManager({
                     placeholder="Ex: 42"
                     value={shoeSize}
                     onChange={(e) => setShoeSize(e.target.value !== '' ? Number(e.target.value) : '')}
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2.5 px-4 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500 font-mono"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-1">
+                      <label className="text-xs font-bold text-slate-500 uppercase">1º Metatarso (mm)</label>
+                      <button
+                        type="button"
+                        onClick={() => setShowMetatarsalHelp(true)}
+                        className="text-cyan-500 hover:text-cyan-600 hover:bg-cyan-50 p-0.5 rounded-full transition-all cursor-pointer flex items-center justify-center"
+                        title="Ver ilustração e guia de medição do 1º Metatarso"
+                      >
+                        <HelpCircle className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                    <span className="text-[10px] text-cyan-600 font-bold" title="Medida da ponta ao dedão">Taco</span>
+                  </div>
+                  <input
+                    type="number"
+                    min="40"
+                    max="180"
+                    placeholder="Ex: 75"
+                    value={firstMetatarsal}
+                    onChange={(e) => setFirstMetatarsal(e.target.value !== '' ? Number(e.target.value) : '')}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2.5 px-4 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500 font-mono"
                   />
                 </div>
@@ -858,6 +895,147 @@ export default function ClientManager({
                 type="button"
                 onClick={() => setShowIsquiosGuide(false)}
                 className="bg-cyan-500 hover:bg-cyan-600 text-slate-950 font-extrabold px-5 py-2.5 rounded-xl text-xs transition cursor-pointer"
+              >
+                Entendi
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 1st Metatarsal Measuring Guide Modal */}
+      {showMetatarsalHelp && (
+        <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center z-55 p-4 animate-fade-in">
+          <div className="bg-slate-900 text-white rounded-2xl max-w-lg w-full max-h-[90vh] overflow-hidden shadow-2xl flex flex-col border border-slate-800">
+            {/* Modal Header */}
+            <div className="bg-slate-950 p-5 border-b border-slate-800 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <HelpCircle className="w-5 h-5 text-emerald-400" />
+                <h3 className="font-bold text-white text-base">
+                  Como Medir o 1º Metatarso (Ponta ao Dedão)
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowMetatarsalHelp(false)}
+                className="text-slate-400 hover:text-white transition p-1.5 rounded-lg hover:bg-slate-800"
+                title="Fechar guia"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Modal Body */}
+            <div className="p-6 space-y-4 overflow-y-auto">
+              <div className="bg-emerald-950/30 border border-emerald-500/20 p-4 rounded-xl text-slate-300 text-xs leading-relaxed space-y-2">
+                <p>
+                  A <strong>Distância da Ponta ao Dedão (1º Metatarso)</strong> é a medida da extremidade do dedo mais longo do pé até a articulação proeminente (a base/cabeça do 1º metatarso, popularmente conhecido como o osso da joanete).
+                </p>
+                <p>
+                  Esta medida é <strong>crucial para o posicionamento do taco na sapatilha</strong>. O alinhamento correto garante que o eixo do pedal passe exatamente sob a cabeça do metatarso, otimizando a transmissão de força e evitando dores ou formigamento na planta dos pés.
+                </p>
+              </div>
+
+              {/* Styled SVG Foot Illustration (similar to print) */}
+              <div className="bg-slate-950 rounded-xl p-3 border border-slate-800/80">
+                {settings?.customImages?.firstMetatarsal ? (
+                  <div className="flex items-center justify-center overflow-hidden max-h-60">
+                    <img 
+                      src={settings.customImages.firstMetatarsal} 
+                      alt="Como Medir o 1º Metatarso" 
+                      className="max-h-56 w-auto object-contain rounded-lg select-none" 
+                      referrerPolicy="no-referrer"
+                    />
+                  </div>
+                ) : (
+                  <svg viewBox="0 0 200 110" className="w-full h-auto max-h-[180px]">
+                    {/* Left side: Foot top-down view */}
+                    <g transform="translate(10, 5)">
+                      {/* Foot shape */}
+                      <path d="M 22,5 C 12,5 7,15 7,45 C 7,70 12,90 22,100 C 28,100 32,90 34,80 C 37,60 37,35 30,15 C 28,5 25,5 22,5 Z" fill="#111827" stroke="#334155" strokeWidth="1" />
+                      {/* Big toe */}
+                      <ellipse cx="22" cy="12" rx="4" ry="6" fill="#1f2937" stroke="#475569" strokeWidth="0.8" />
+                      {/* Small toes */}
+                      <circle cx="14" cy="15" r="2.8" fill="#1f2937" />
+                      <circle cx="10" cy="21" r="2.4" fill="#1f2937" />
+                      <circle cx="8" cy="28" r="2" fill="#1f2937" />
+                      
+                      {/* Metatarsal joint bone circle highlight */}
+                      <circle cx="30" cy="46" r="6" fill="none" stroke="#10b981" strokeWidth="1" strokeDasharray="2 1.5" />
+                      <circle cx="30" cy="46" r="2.2" fill="#10b981" />
+                      <text x="31" y="36" className="text-[5.5px] font-bold fill-emerald-400 font-sans" textAnchor="middle">1º Metatarso</text>
+                      
+                      {/* Dimension guidelines */}
+                      <line x1="22" y1="6" x2="40" y2="6" stroke="#ef4444" strokeWidth="0.8" strokeDasharray="1.5 1" />
+                      <line x1="30" y1="46" x2="40" y2="46" stroke="#ef4444" strokeWidth="0.8" strokeDasharray="1.5 1" />
+                      
+                      {/* Measurement dimension arrow */}
+                      <g>
+                        <line x1="37" y1="6" x2="37" y2="46" stroke="#ef4444" strokeWidth="1" />
+                        <polygon points="37,6 35,10 39,10" fill="#ef4444" />
+                        <polygon points="37,46 35,42 39,42" fill="#ef4444" />
+                        <text x="43" y="28" className="text-[6.5px] font-mono font-bold fill-red-400" textAnchor="start">Medida (mm)</text>
+                      </g>
+                    </g>
+
+                    {/* Right side: Side Foot View & Ruler */}
+                    <g transform="translate(90, 8)">
+                      {/* Ruler scale background */}
+                      <rect x="0" y="70" width="100" height="12" fill="#1e293b" rx="1.5" />
+                      <line x1="5" y1="70" x2="5" y2="80" stroke="#64748b" strokeWidth="0.8" />
+                      <text x="5" y="81" className="text-[4px] font-mono fill-slate-400" textAnchor="middle">0</text>
+                      <line x1="45" y1="70" x2="45" y2="76" stroke="#475569" strokeWidth="0.5" />
+                      <line x1="85" y1="70" x2="85" y2="80" stroke="#64748b" strokeWidth="0.8" />
+                      <text x="85" y="81" className="text-[4px] font-mono fill-slate-400" textAnchor="middle">10cm</text>
+                      
+                      {/* Foot Resting side profile */}
+                      <path d="M 5,70 C 12,70 15,64 22,64 C 28,64 40,68 52,68 C 65,68 75,44 80,25 C 84,12 87,8 89,8 L 91,8 L 91,70 Z" fill="#111827" stroke="#334155" strokeWidth="1" />
+                      
+                      {/* Side metatarsal joint focus */}
+                      <circle cx="30" cy="65" r="4.5" fill="none" stroke="#10b981" strokeWidth="0.8" strokeDasharray="1.5 1" />
+                      <circle cx="30" cy="65" r="1.5" fill="#10b981" />
+                      
+                      {/* Dimension markers */}
+                      <line x1="5" y1="70" x2="5" y2="15" stroke="#ef4444" strokeWidth="0.6" strokeDasharray="1.5 1" />
+                      <line x1="30" y1="65" x2="30" y2="15" stroke="#ef4444" strokeWidth="0.6" strokeDasharray="1.5 1" />
+                      
+                      <g>
+                        <line x1="5" y1="20" x2="30" y2="20" stroke="#ef4444" strokeWidth="1" />
+                        <polygon points="5,20 9,18 9,22" fill="#ef4444" />
+                        <polygon points="30,20 26,18 26,22" fill="#ef4444" />
+                        <text x="17.5" y="15" className="text-[6.5px] font-mono font-bold fill-red-400" textAnchor="middle">Medida</text>
+                      </g>
+                    </g>
+                  </svg>
+                )}
+              </div>
+
+              {/* Tips list */}
+              <div className="space-y-2 text-xs text-slate-300">
+                <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider block border-b border-slate-800 pb-1">Dicas Importantes</span>
+                <div className="space-y-1.5">
+                  <div className="flex gap-2.5 items-start">
+                    <span className="text-emerald-400 shrink-0">👣</span>
+                    <p><strong className="text-white">Posição:</strong> Fique de pé e com o peso do corpo distribuído igualmente em ambos os pés.</p>
+                  </div>
+                  <div className="flex gap-2.5 items-start">
+                    <span className="text-emerald-400 shrink-0">📏</span>
+                    <p><strong className="text-white">Equipamento:</strong> Use uma régua ou fita métrica rígida. Não curve a fita contornando o pé.</p>
+                  </div>
+                  <div className="flex gap-2.5 items-start">
+                    <span className="text-emerald-400 shrink-0">📐</span>
+                    <p><strong className="text-white">Projeção Linear:</strong> Meça em linha reta, projetando horizontalmente do ponto mais distante do dedão até a marca do osso da base do dedão.</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Modal Footer */}
+            <div className="p-4 bg-slate-950 border-t border-slate-800 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setShowMetatarsalHelp(false)}
+                className="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold px-5 py-2.5 rounded-xl text-xs transition cursor-pointer"
               >
                 Entendi
               </button>

@@ -845,9 +845,9 @@ export default function App() {
   return (
     <div className="min-h-screen bg-slate-950 flex flex-col font-sans text-slate-100 antialiased relative overflow-hidden" id="sportix-root">
       {/* Background glowing blurred circles */}
-      <div className="absolute top-[-10%] left-[-10%] w-[50%] h-[50%] rounded-full bg-cyan-500/12 blur-[120px] pointer-events-none z-0"></div>
-      <div className="absolute bottom-[20%] right-[-10%] w-[60%] h-[60%] rounded-full bg-violet-600/12 blur-[150px] pointer-events-none z-0"></div>
-      <div className="absolute top-[40%] left-[30%] w-[40%] h-[40%] rounded-full bg-blue-600/6 blur-[120px] pointer-events-none z-0"></div>
+      <div className="absolute top-[-10%] left-[-10%] w-[50%] h-[50%] rounded-full bg-cyan-500/12 blur-[120px] pointer-events-none z-[-1]"></div>
+      <div className="absolute bottom-[20%] right-[-10%] w-[60%] h-[60%] rounded-full bg-violet-600/12 blur-[150px] pointer-events-none z-[-1]"></div>
+      <div className="absolute top-[40%] left-[30%] w-[40%] h-[40%] rounded-full bg-blue-600/6 blur-[120px] pointer-events-none z-[-1]"></div>
       
       {/* Top Professional Header Navigation */}
       <header className="bg-slate-950 text-white border-b border-slate-900 sticky top-0 z-30 flex items-center justify-between px-6 py-4 shadow-md bg-gradient-to-r from-slate-950 via-slate-900 to-black select-none print:hidden">
@@ -909,7 +909,7 @@ export default function App() {
       </header>
 
       {/* Main workspace layout */}
-      <div className="flex-1 flex max-w-[1600px] xl:max-w-[1750px] 2xl:max-w-[1880px] w-full mx-auto px-4 md:px-6 relative z-10">
+      <div className="flex-1 flex max-w-[1600px] xl:max-w-[1750px] 2xl:max-w-[1880px] w-full mx-auto px-4 md:px-6 relative">
         {/* Left Drawer Side Navigator */}
         <aside className={`bg-white border-r border-slate-100 p-6 flex flex-col justify-between absolute md:static inset-y-0 left-0 w-64 transform ${mobileMenuOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'} transition-transform duration-300 z-20 print:hidden select-none`}>
           <div className="space-y-6">
@@ -1150,6 +1150,7 @@ export default function App() {
                   onDeleteClient={handleDeleteClient}
                   onSelectClient={setSelectedClientId}
                   onNavigate={setCurrentView}
+                  settings={settings}
                 />
               )}
               {currentView === 'bikes' && userRole !== 'client' && (
@@ -1159,6 +1160,8 @@ export default function App() {
                   onAddBicycle={handleAddBicycle}
                   onUpdateBicycle={handleUpdateBicycle}
                   onDeleteBicycle={handleDeleteBicycle}
+                  settings={settings}
+                  onSaveSettings={handleSaveSettings}
                 />
               )}
               {currentView === 'fit-session' && userRole !== 'client' && (
@@ -1170,6 +1173,8 @@ export default function App() {
                   onNavigate={setCurrentView}
                   loggedUser={loggedUser}
                   onUpdateClient={handleUpdateClient}
+                  settings={settings}
+                  onSaveSettings={handleSaveSettings}
                 />
               )}
               {currentView === 'pdf-report' && (

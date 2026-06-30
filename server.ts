@@ -22,6 +22,18 @@ const PORT = 3000;
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ limit: '50mb', extended: true }));
 
+// Log requests for assets and images to a file for diagnostics
+app.use((req, res, next) => {
+  const url = req.url;
+  if (url.includes('jpg') || url.includes('png') || url.includes('assets') || url.includes('images')) {
+    const logMsg = `[${new Date().toISOString()}] REQUEST: ${req.method} ${url} | Headers: ${JSON.stringify(req.headers)}\n`;
+    try {
+      fs.appendFileSync(path.join(process.cwd(), 'data/request_logs.txt'), logMsg);
+    } catch (e) {}
+  }
+  next();
+});
+
 // Ensure data directory exists
 const DATA_DIR = path.join(process.cwd(), 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
@@ -35,6 +47,10 @@ if (!fs.existsSync(UPLOADS_DIR)) {
   fs.mkdirSync(UPLOADS_DIR, { recursive: true });
 }
 app.use('/uploads', express.static(UPLOADS_DIR));
+app.use('/src/assets', express.static(path.join(process.cwd(), 'src/assets')));
+app.use('/assets/images', express.static(path.join(process.cwd(), 'src/assets/images')));
+app.use('/assets', express.static(path.join(process.cwd(), 'dist/assets')));
+app.use('/assets', express.static(path.join(process.cwd(), 'src/assets')));
 
 // Lazy initialization of Gemini client
 let aiClient: GoogleGenAI | null = null;
@@ -365,6 +381,42 @@ async function runMigrations(conn: any) {
     } catch (e) {}
 
     try {
+      await conn.query("ALTER TABLE `clients` ADD COLUMN `biometryHeight` DOUBLE DEFAULT NULL;");
+    } catch (e) {}
+
+    try {
+      await conn.query("ALTER TABLE `clients` ADD COLUMN `biometryWeight` DOUBLE DEFAULT NULL;");
+    } catch (e) {}
+
+    try {
+      await conn.query("ALTER TABLE `clients` ADD COLUMN `biometryInseam` DOUBLE DEFAULT NULL;");
+    } catch (e) {}
+
+    try {
+      await conn.query("ALTER TABLE `clients` ADD COLUMN `biometryTrunk` DOUBLE DEFAULT NULL;");
+    } catch (e) {}
+
+    try {
+      await conn.query("ALTER TABLE `clients` ADD COLUMN `biometryArm` DOUBLE DEFAULT NULL;");
+    } catch (e) {}
+
+    try {
+      await conn.query("ALTER TABLE `clients` ADD COLUMN `biometryForearm` DOUBLE DEFAULT NULL;");
+    } catch (e) {}
+
+    try {
+      await conn.query("ALTER TABLE `clients` ADD COLUMN `biometryShoulderWidth` DOUBLE DEFAULT NULL;");
+    } catch (e) {}
+
+    try {
+      await conn.query("ALTER TABLE `clients` ADD COLUMN `biometryFlexibility` VARCHAR(191) DEFAULT NULL;");
+    } catch (e) {}
+
+    try {
+      await conn.query("ALTER TABLE `clients` ADD COLUMN `biometryModality` VARCHAR(191) DEFAULT NULL;");
+    } catch (e) {}
+
+    try {
       await conn.query("ALTER TABLE `bicycles` ADD COLUMN `fitterId` VARCHAR(191) DEFAULT NULL;");
     } catch (e) {}
 
@@ -463,6 +515,15 @@ async function pullDataFromMySQL(): Promise<DBStructure | null> {
       sitBonesDistance: c.sitBonesDistance != null ? Number(c.sitBonesDistance) : undefined,
       shoeSize: c.shoeSize != null ? Number(c.shoeSize) : undefined,
       photoUrl: c.photoUrl || '',
+      biometryHeight: c.biometryHeight != null ? Number(c.biometryHeight) : undefined,
+      biometryWeight: c.biometryWeight != null ? Number(c.biometryWeight) : undefined,
+      biometryInseam: c.biometryInseam != null ? Number(c.biometryInseam) : undefined,
+      biometryTrunk: c.biometryTrunk != null ? Number(c.biometryTrunk) : undefined,
+      biometryArm: c.biometryArm != null ? Number(c.biometryArm) : undefined,
+      biometryForearm: c.biometryForearm != null ? Number(c.biometryForearm) : undefined,
+      biometryShoulderWidth: c.biometryShoulderWidth != null ? Number(c.biometryShoulderWidth) : undefined,
+      biometryFlexibility: c.biometryFlexibility || undefined,
+      biometryModality: c.biometryModality || undefined,
       videos: (() => {
         try {
           return c.videos ? JSON.parse(c.videos) : [];
@@ -664,9 +725,16 @@ async function forceSyncToMySQL(db: DBStructure) {
     // 1. Clientes
     for (const client of db.clients) {
       await conn.query(
-        `INSERT INTO clients (id, name, cpf, phone, email, birthDate, notes, gender, sitBonesDistance, shoeSize, photoUrl, videos, createdAt, fitterId) 
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) 
-         ON DUPLICATE KEY UPDATE name = VALUES(name), cpf = VALUES(cpf), phone = VALUES(phone), email = VALUES(email), birthDate = VALUES(birthDate), notes = VALUES(notes), gender = VALUES(gender), sitBonesDistance = VALUES(sitBonesDistance), shoeSize = VALUES(shoeSize), photoUrl = VALUES(photoUrl), videos = VALUES(videos), fitterId = VALUES(fitterId)`,
+        `INSERT INTO clients (
+          id, name, cpf, phone, email, birthDate, notes, gender, sitBonesDistance, shoeSize, photoUrl, videos, createdAt, fitterId,
+          biometryHeight, biometryWeight, biometryInseam, biometryTrunk, biometryArm, biometryForearm, biometryShoulderWidth, biometryFlexibility, biometryModality
+         ) 
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) 
+         ON DUPLICATE KEY UPDATE 
+          name = VALUES(name), cpf = VALUES(cpf), phone = VALUES(phone), email = VALUES(email), birthDate = VALUES(birthDate), notes = VALUES(notes), 
+          gender = VALUES(gender), sitBonesDistance = VALUES(sitBonesDistance), shoeSize = VALUES(shoeSize), photoUrl = VALUES(photoUrl), videos = VALUES(videos), fitterId = VALUES(fitterId),
+          biometryHeight = VALUES(biometryHeight), biometryWeight = VALUES(biometryWeight), biometryInseam = VALUES(biometryInseam), biometryTrunk = VALUES(biometryTrunk),
+          biometryArm = VALUES(biometryArm), biometryForearm = VALUES(biometryForearm), biometryShoulderWidth = VALUES(biometryShoulderWidth), biometryFlexibility = VALUES(biometryFlexibility), biometryModality = VALUES(biometryModality)`,
         [
           client.id, 
           client.name, 
@@ -681,7 +749,16 @@ async function forceSyncToMySQL(db: DBStructure) {
           client.photoUrl || null, 
           client.videos ? JSON.stringify(client.videos) : '[]',
           client.createdAt ? new Date(client.createdAt) : new Date(), 
-          client.fitterId || null
+          client.fitterId || null,
+          client.biometryHeight != null ? Number(client.biometryHeight) : null,
+          client.biometryWeight != null ? Number(client.biometryWeight) : null,
+          client.biometryInseam != null ? Number(client.biometryInseam) : null,
+          client.biometryTrunk != null ? Number(client.biometryTrunk) : null,
+          client.biometryArm != null ? Number(client.biometryArm) : null,
+          client.biometryForearm != null ? Number(client.biometryForearm) : null,
+          client.biometryShoulderWidth != null ? Number(client.biometryShoulderWidth) : null,
+          client.biometryFlexibility || null,
+          client.biometryModality || null
         ]
       );
     }
@@ -895,9 +972,20 @@ app.get('/api/download/all', (req, res) => {
         file === 'dist' || 
         file === 'data' ||
         file === 'tmp_extract' ||
+        file === '_temp_clone' ||
+        file === 'uploads' ||
         file === 'assets.tar.gz' ||
         file === 'sportixbikeshop_bikefit.sql' ||
-        file.endsWith('.ts') && file !== 'server.ts' // ignore helper typescript files but keep server.ts
+        file === 'test_zip.js' ||
+        file === 'check_git.js' ||
+        file === 'read_config.js' ||
+        file === 'revert_script.js' ||
+        file === 'sync_github.js' ||
+        file.endsWith('.zip') ||
+        file.endsWith('.gz') ||
+        file.endsWith('.tgz') ||
+        file.endsWith('.tar') ||
+        (file.endsWith('.ts') && file !== 'server.ts') // ignore helper typescript files but keep server.ts
       ) {
         continue;
       }
@@ -970,6 +1058,16 @@ app.post('/api/clients', (req, res) => {
     gender: req.body.gender || 'Masculino',
     sitBonesDistance: req.body.sitBonesDistance !== undefined ? Number(req.body.sitBonesDistance) : undefined,
     shoeSize: req.body.shoeSize !== undefined ? Number(req.body.shoeSize) : undefined,
+    firstMetatarsal: req.body.firstMetatarsal !== undefined ? Number(req.body.firstMetatarsal) : undefined,
+    biometryHeight: req.body.biometryHeight !== undefined ? Number(req.body.biometryHeight) : undefined,
+    biometryWeight: req.body.biometryWeight !== undefined ? Number(req.body.biometryWeight) : undefined,
+    biometryInseam: req.body.biometryInseam !== undefined ? Number(req.body.biometryInseam) : undefined,
+    biometryTrunk: req.body.biometryTrunk !== undefined ? Number(req.body.biometryTrunk) : undefined,
+    biometryArm: req.body.biometryArm !== undefined ? Number(req.body.biometryArm) : undefined,
+    biometryForearm: req.body.biometryForearm !== undefined ? Number(req.body.biometryForearm) : undefined,
+    biometryShoulderWidth: req.body.biometryShoulderWidth !== undefined ? Number(req.body.biometryShoulderWidth) : undefined,
+    biometryFlexibility: req.body.biometryFlexibility || undefined,
+    biometryModality: req.body.biometryModality || undefined,
     videos: req.body.videos || [],
     photoUrl: req.body.photoUrl || ''
   };
@@ -1650,14 +1748,14 @@ app.post('/api/auth/reset-password', (req, res) => {
 // ================= IA - GEMINI BIOMECHANICAL ANALYZER =================
 
 app.post('/api/gemini/analyze', async (req, res) => {
-  const { measurements, bikeSpecs, userDiscomforts, currentAngles } = req.body;
+  const { measurements, bikeSpecs, userDiscomforts, currentAngles, fitterObservation } = req.body;
   
   if (!measurements || !bikeSpecs) {
     return res.status(400).json({ error: "Parâmetros 'measurements' e 'bikeSpecs' são necessários." });
   }
   
   const prompt = `
-  Como um mestre suserano de Biomecânica do Ciclismo e Bike Fit Profissional para a Sportix Bike Shop, analise os seguintes dados do ciclista e da bicicleta atual.
+  Como um mestre suserano de Biomecânica do Ciclismo e Bike Fit Profissional para a Sportix Bike Shop, analise os seguintes dados do ciclista, da bicicleta atual e as observações feitas pelo técnico Bike Fitter.
   
   DADOS ANTROPOMÉTRICOS:
   - Altura: ${measurements.height} cm
@@ -1690,8 +1788,13 @@ app.post('/api/gemini/analyze', async (req, res) => {
 
   QUEIXAS OU DESCONFORTOS ADICIONAIS:
   "${userDiscomforts || 'Nenhuma queixa descrita'}"
+
+  OBSERVAÇÕES ADICIONAIS DO BIKE FITTER (IMPORTANTE):
+  "${fitterObservation || 'Nenhuma observação descrita pelo Bike Fitter.'}"
   
   INSTRUÇÃO ESSENCIAL:
+  Analise profundamente todos os dados acima, especialmente as Observações Adicionais do Bike Fitter e as queixas de desconforto. Crie recomendações específicas para endereçar cada observação do Fitter e cada queixa clínica, e dê sugestões sobre quais componentes ideais substituir ou ajustar.
+  
   Gere uma resposta estritamente estruturada em JSON obedecendo ao seguinte schema exato de propriedades para podermos renderizar diretamente na planilha do Sportix Bike Fit.
   Responda obrigatoriamente no formato JSON:
   {
