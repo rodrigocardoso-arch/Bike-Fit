@@ -107,7 +107,7 @@ function GeometryHelper({ title, desc, ascii, align = 'center', type, customImag
           }}
         >
           <div 
-            className="bg-slate-900 border border-slate-800 rounded-3xl p-6 max-w-md w-full shadow-2xl relative flex flex-col gap-4 max-h-[90vh] overflow-y-auto text-left"
+            className="bg-slate-900 border border-slate-800 rounded-3xl p-6 max-w-2xl w-full shadow-2xl relative flex flex-col gap-4 max-h-[90vh] overflow-y-auto text-left"
             onClick={(e) => e.stopPropagation()} // Prevent close on card click
           >
             {/* Header */}
@@ -136,24 +136,20 @@ function GeometryHelper({ title, desc, ascii, align = 'center', type, customImag
 
             {/* Realistic Image Showcase (with support for admin uploaded custom images) */}
             {customImage ? (
-              <div className="bg-white rounded-2xl border-2 border-cyan-500/10 p-2 flex items-center justify-center overflow-hidden shadow-inner max-h-64">
+              <div className="bg-solid-white rounded-2xl border border-slate-200/90 p-4 sm:p-6 md:p-8 flex items-center justify-center overflow-hidden shadow-sm w-full aspect-video">
                 <img 
                   src={customImage} 
                   alt={title} 
-                  className="max-h-60 w-auto object-contain rounded-xl select-none" 
+                  className="max-w-full max-h-full object-contain select-none mx-auto" 
                   referrerPolicy="no-referrer" 
                 />
               </div>
-            ) : type ? (
-              <div className="bg-white rounded-2xl border-2 border-cyan-500/10 p-2 flex items-center justify-center overflow-hidden shadow-inner">
-                <BikeGeometrySvg type={type} className="w-full h-44" theme="illustration" />
-              </div>
             ) : imageSrc ? (
-              <div className="bg-white rounded-2xl border-2 border-cyan-500/10 p-2 flex items-center justify-center overflow-hidden shadow-inner max-h-64">
+              <div className="bg-solid-white rounded-2xl border border-slate-200/90 p-4 sm:p-6 md:p-8 flex items-center justify-center overflow-hidden shadow-sm w-full aspect-video">
                 <img 
                   src={imageSrc} 
                   alt={title} 
-                  className="max-h-60 w-auto object-contain rounded-xl select-none" 
+                  className="max-w-full max-h-full object-contain select-none mx-auto" 
                   referrerPolicy="no-referrer" 
                   onError={(e) => {
                     // Fallback to show an elegant placeholder or icon if load fails
@@ -161,88 +157,11 @@ function GeometryHelper({ title, desc, ascii, align = 'center', type, customImag
                   }}
                 />
               </div>
+            ) : type ? (
+              <div className="bg-solid-white rounded-2xl border border-slate-200/90 p-4 sm:p-6 flex items-center justify-center overflow-hidden shadow-sm w-full aspect-video">
+                <BikeGeometrySvg type={type} className="w-full h-full max-h-full" theme="illustration" />
+              </div>
             ) : null}
-
-            {/* Direct Image Upload inside Helper */}
-            {onSaveSettings && type && (
-              <div className="border-t border-slate-800/60 pt-3 mt-1 flex flex-col gap-2">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Customizar Imagem</span>
-                  {customImage && (
-                    <button
-                      type="button"
-                      onClick={async (e) => {
-                        e.stopPropagation();
-                        e.preventDefault();
-                        if (confirm(`Remover imagem customizada de "${title}" e voltar ao padrão?`)) {
-                          const updatedCustomImages = { ...(customImages || {}) };
-                          delete updatedCustomImages[type];
-                          try {
-                            await onSaveSettings({
-                              ...settings,
-                              customImages: updatedCustomImages
-                            });
-                          } catch (err) {
-                            console.error(err);
-                          }
-                        }
-                      }}
-                      className="text-[10px] text-rose-400 hover:text-rose-300 transition font-bold"
-                    >
-                      Resetar p/ Padrão
-                    </button>
-                  )}
-                </div>
-                
-                <label className="bg-slate-800 hover:bg-slate-750 border border-slate-700 text-cyan-400 hover:text-cyan-300 font-extrabold py-2 px-3 rounded-xl text-xs transition cursor-pointer flex items-center justify-center gap-2 select-none shadow-sm">
-                  <Upload className="w-4 h-4 text-cyan-500" />
-                  <span>{customImage ? 'Substituir Imagem do Guia' : 'Enviar Imagem do Guia'}</span>
-                  <input 
-                    type="file" 
-                    accept="image/*"
-                    className="hidden"
-                    onChange={async (e) => {
-                      const file = e.target.files?.[0];
-                      if (file) {
-                        if (file.size > 5 * 1024 * 1024) {
-                          alert('O tamanho do arquivo excede o limite de 5MB.');
-                          return;
-                        }
-                        const validTypes = ['image/png', 'image/jpeg', 'image/jpg', 'image/svg+xml'];
-                        if (!validTypes.includes(file.type)) {
-                          alert('Formato inválido. Selecione uma imagem (PNG, JPG, SVG).');
-                          return;
-                        }
-                        const reader = new FileReader();
-                        reader.onload = async (ev) => {
-                          const base64 = ev.target?.result as string;
-                          const updatedCustomImages = { ...(customImages || {}), [type]: base64 };
-                          try {
-                            await onSaveSettings({
-                              ...settings,
-                              customImages: updatedCustomImages
-                            });
-                          } catch (err) {
-                            alert('Erro ao salvar imagem customizada.');
-                          }
-                        };
-                        reader.readAsDataURL(file);
-                      }
-                    }}
-                  />
-                </label>
-              </div>
-            )}
-
-            {/* ASCII visualization representation */}
-            {ascii && (
-              <div className="flex flex-col gap-1.5">
-                <span className="text-[10px] font-bold text-slate-400 uppercase">Esquema Técnico:</span>
-                <pre className="font-mono text-[10px] leading-[13px] text-cyan-300 bg-slate-950 border border-slate-850 py-2.5 px-3.5 rounded-2xl select-none normal-case overflow-x-auto">
-                  {ascii}
-                </pre>
-              </div>
-            )}
 
             {/* Practical tip box */}
             <div className="bg-cyan-500/10 border border-cyan-500/20 rounded-2xl p-4 text-xs text-cyan-300 leading-relaxed font-sans normal-case">

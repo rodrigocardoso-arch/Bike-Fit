@@ -271,7 +271,14 @@ interface DBStructure {
   settings?: AppSettings;
 }
 
+// Database cache in memory to prevent heavy disk reads blocking the event loop
+let dbCache: Required<DBStructure> | null = null;
+
 function loadDB(): Required<DBStructure> {
+  if (dbCache) {
+    return dbCache;
+  }
+
   let parsed: any = {};
   if (fs.existsSync(DB_FILE)) {
     try {
@@ -304,11 +311,13 @@ function loadDB(): Required<DBStructure> {
     saveDB(defaultDB);
   }
 
-  return defaultDB;
+  dbCache = defaultDB;
+  return dbCache;
 }
 
 function saveDB(data: DBStructure) {
   try {
+    dbCache = data as Required<DBStructure>;
     fs.writeFileSync(DB_FILE, JSON.stringify(data, null, 2), 'utf8');
     // Sincroniza em background com o MySQL se estiver conectado
     if (isMySQLConnected && dbPool) {

@@ -196,6 +196,11 @@ h1, h2, h3, h4, .font-display {
   }
 }
 
+.bg-solid-white {
+  background: #ffffff !important;
+  background-color: #ffffff !important;
+}
+
 /* Printing overlays for high-fidelity physical PDF results */
 @media print {
   body {

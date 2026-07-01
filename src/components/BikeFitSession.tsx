@@ -105,7 +105,7 @@ function BiometryHelper({ title, desc, type, align = 'center', customImages, set
           }}
         >
           <div 
-            className="bg-slate-900 border border-slate-800 rounded-3xl p-6 max-w-md w-full shadow-2xl relative flex flex-col gap-4 max-h-[90vh] overflow-y-auto text-left"
+            className="bg-slate-900 border border-slate-800 rounded-3xl p-6 max-w-2xl w-full shadow-2xl relative flex flex-col gap-4 max-h-[90vh] overflow-y-auto text-left"
             onClick={(e) => e.stopPropagation()} // Prevent close on card click
           >
             {/* Header */}
@@ -134,11 +134,11 @@ function BiometryHelper({ title, desc, type, align = 'center', customImages, set
 
             {/* Realistic Image Showcase */}
             {imageSrc ? (
-              <div className="bg-white rounded-2xl border-2 border-cyan-500/20 p-2 flex items-center justify-center overflow-hidden shadow-inner max-h-64">
+              <div className="bg-solid-white rounded-2xl border border-slate-200/90 p-4 sm:p-6 md:p-8 flex items-center justify-center overflow-hidden shadow-sm w-full aspect-video">
                 <img 
                   src={imageSrc} 
                   alt={title} 
-                  className="max-h-60 w-auto object-contain rounded-xl select-none" 
+                  className="max-w-full max-h-full object-contain select-none mx-auto" 
                   referrerPolicy="no-referrer" 
                   onError={(e) => {
                     // Fallback to show an elegant placeholder or icon if load fails
@@ -147,81 +147,10 @@ function BiometryHelper({ title, desc, type, align = 'center', customImages, set
                 />
               </div>
             ) : type ? (
-              <div className="bg-slate-950/50 rounded-2xl p-4 border border-cyan-500/15 flex items-center justify-center">
-                <BikeGeometrySvg type={type} className="w-full h-36" />
+              <div className="bg-solid-white rounded-2xl border border-slate-200/90 p-4 sm:p-6 flex items-center justify-center overflow-hidden shadow-sm w-full aspect-video">
+                <BikeGeometrySvg type={type} className="w-full h-full max-h-full" />
               </div>
             ) : null}
-
-            {/* Direct Image Upload inside Helper */}
-            {onSaveSettings && type && (
-              <div className="border-t border-slate-800/60 pt-3 mt-1 flex flex-col gap-2">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Customizar Imagem</span>
-                  {customImage && (
-                    <button
-                      type="button"
-                      onClick={async (e) => {
-                        e.stopPropagation();
-                        e.preventDefault();
-                        if (confirm(`Remover imagem customizada de "${title}" e voltar ao padrão?`)) {
-                          const updatedCustomImages = { ...(customImages || {}) };
-                          delete updatedCustomImages[type];
-                          try {
-                            await onSaveSettings({
-                              ...settings,
-                              customImages: updatedCustomImages
-                            });
-                          } catch (err) {
-                            console.error(err);
-                          }
-                        }
-                      }}
-                      className="text-[10px] text-rose-400 hover:text-rose-300 transition font-bold"
-                    >
-                      Resetar p/ Padrão
-                    </button>
-                  )}
-                </div>
-                
-                <label className="bg-slate-800 hover:bg-slate-750 border border-slate-700 text-cyan-400 hover:text-cyan-300 font-extrabold py-2 px-3 rounded-xl text-xs transition cursor-pointer flex items-center justify-center gap-2 select-none shadow-sm">
-                  <Upload className="w-4 h-4 text-cyan-500" />
-                  <span>{customImage ? 'Substituir Imagem do Guia' : 'Enviar Imagem do Guia'}</span>
-                  <input 
-                    type="file" 
-                    accept="image/*"
-                    className="hidden"
-                    onChange={async (e) => {
-                      const file = e.target.files?.[0];
-                      if (file) {
-                        if (file.size > 5 * 1024 * 1024) {
-                          alert('O tamanho do arquivo excede o limite de 5MB.');
-                          return;
-                        }
-                        const validTypes = ['image/png', 'image/jpeg', 'image/jpg', 'image/svg+xml'];
-                        if (!validTypes.includes(file.type)) {
-                          alert('Formato inválido. Selecione uma imagem (PNG, JPG, SVG).');
-                          return;
-                        }
-                        const reader = new FileReader();
-                        reader.onload = async (ev) => {
-                          const base64 = ev.target?.result as string;
-                          const updatedCustomImages = { ...(customImages || {}), [type]: base64 };
-                          try {
-                            await onSaveSettings({
-                              ...settings,
-                              customImages: updatedCustomImages
-                            });
-                          } catch (err) {
-                            alert('Erro ao salvar imagem customizada.');
-                          }
-                        };
-                        reader.readAsDataURL(file);
-                      }
-                    }}
-                  />
-                </label>
-              </div>
-            )}
 
             {/* Practical tip box */}
             <div className="bg-cyan-500/10 border border-cyan-500/20 rounded-2xl p-4 text-xs text-cyan-300 leading-relaxed font-sans normal-case">
@@ -2829,188 +2758,6 @@ export default function BikeFitSession({
                 </div>
               </div>
             )}
-
-            {selectedClientId && (
-              <div className="bg-white p-5 border border-slate-100 rounded-2xl space-y-4 shadow-xs mt-4">
-                <div className="flex items-center gap-1.5 border-b border-slate-100 pb-2">
-                  <Wrench className="w-4 h-4 text-emerald-600" />
-                  <span className="font-bold text-slate-800 text-xs uppercase tracking-wide">Ajuste de Sapatilha & Taco</span>
-                </div>
-                
-                <p className="text-[10px] text-slate-500 leading-relaxed">
-                  Calculador biomecânico de recuo de sapatilha baseado na distância do 1º metatarso.
-                </p>
-
-                <div className="grid grid-cols-2 gap-3 pt-1">
-                  <div className="space-y-1">
-                    <label className="text-[10px] font-bold text-slate-500 uppercase block">Tamanho (BR)</label>
-                    <select
-                      title="Selecione o tamanho da sapatilha"
-                      value={shoeSizeBr}
-                      onChange={(e) => handleShoeSizeChange(Number(e.target.value))}
-                      className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-3 text-xs focus:outline-none focus:ring-2 focus:ring-cyan-500 font-mono text-slate-700"
-                    >
-                      {Object.keys(shoeSizeMapping).map((size) => (
-                        <option key={size} value={size}>
-                          {size} BR ({Number(size) + 2} EU)
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div className="space-y-1">
-                    <label className="text-[10px] font-bold text-slate-500 uppercase block">Tipo de Pedal</label>
-                    <div className="grid grid-cols-2 gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => setCleatType('road')}
-                        className={`py-1.5 rounded-xl border text-[10px] font-bold transition text-center cursor-pointer ${
-                          cleatType === 'road'
-                            ? 'bg-slate-900 border-slate-900 text-white shadow-xs'
-                            : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
-                        }`}
-                      >
-                        Speed
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setCleatType('mtb')}
-                        className={`py-1.5 rounded-xl border text-[10px] font-bold transition text-center cursor-pointer ${
-                          cleatType === 'mtb'
-                            ? 'bg-slate-900 border-slate-900 text-white shadow-xs'
-                            : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
-                        }`}
-                      >
-                        MTB
-                      </button>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="space-y-1.5">
-                  <div className="flex justify-between items-center text-[10px]">
-                    <span className="font-bold text-slate-500 uppercase flex items-center gap-1.5">
-                      1º Metatarso
-                      {activeClient?.firstMetatarsal === firstMetatarsal ? (
-                        <span className="text-[8px] bg-emerald-100 text-emerald-800 border border-emerald-200 px-1 py-0.5 rounded-sm font-bold uppercase" title="Medida pré-cadastrada no cadastro do ciclista">
-                          Cadastrado
-                        </span>
-                      ) : (
-                        <span className="text-[8px] bg-sky-50 text-sky-700 border border-sky-100 px-1 py-0.5 rounded-sm font-bold uppercase" title="Sugerido por IA com base no tamanho do calçado">
-                          Sugestão IA
-                        </span>
-                      )}
-                    </span>
-                    <strong className="font-mono text-slate-700">{firstMetatarsal} mm</strong>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <input
-                      title="Distância do 1º metatarso"
-                      type="range"
-                      min="60"
-                      max={Math.round(footLength * 0.35)}
-                      value={firstMetatarsal}
-                      onChange={(e) => setFirstMetatarsal(Number(e.target.value))}
-                      className="flex-1 accent-emerald-500 cursor-pointer h-1 bg-slate-100 rounded-lg appearance-none"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowMetatarsalHelp(true)}
-                      className="p-1 text-slate-400 hover:text-cyan-600 border border-slate-200 hover:border-cyan-200 rounded-lg bg-slate-50 transition cursor-pointer"
-                      title="Como medir o metatarso"
-                    >
-                      <HelpCircle className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                </div>
-
-                <div className="bg-slate-950/40 border border-emerald-500/20 p-4 rounded-xl space-y-2 shadow-lg shadow-emerald-500/5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[9px] bg-emerald-500/10 text-emerald-400 font-extrabold px-2 py-0.5 rounded border border-emerald-500/20 uppercase tracking-wider">
-                      Posição do Taco
-                    </span>
-                    <span className="text-[10px] font-mono text-emerald-400 font-bold">
-                      Recomendado
-                    </span>
-                  </div>
-                  <div className="flex items-baseline gap-1.5">
-                    <span className="text-3xl font-black text-white font-mono tracking-tight">
-                      {calculatedCleatOffset}
-                    </span>
-                    <span className="text-sm font-bold text-emerald-400 font-mono">mm</span>
-                  </div>
-                  <p className="text-[10px] text-slate-300 leading-normal font-medium">
-                    Linha central do pedal regulada a <strong className="text-emerald-400 font-bold">{calculatedCleatOffset} mm</strong> da ponta da sapatilha.
-                  </p>
-                </div>
-
-                <div className="bg-slate-50 border border-slate-200 p-3 rounded-xl text-[10px] text-slate-600 leading-relaxed space-y-1.5">
-                  <div className="flex items-center gap-1 font-bold text-slate-800 uppercase text-[9px] tracking-wide">
-                    <span className="text-emerald-500 text-xs">🤖</span>
-                    <span>Análise Biomecânica Inteligente</span>
-                  </div>
-                  <p>
-                    Para a sapatilha de tamanho <strong className="text-slate-800">{shoeSizeBr} BR</strong> (comprimento aproximado da sola de {footLength} mm):
-                  </p>
-                  <p>
-                    {activeClient?.firstMetatarsal === firstMetatarsal ? (
-                      <span>
-                        • O ciclista possui a medida real do <strong>1º Metatarso pré-cadastrada como {firstMetatarsal} mm</strong> (da ponta ao dedão), conforme as diretrizes do guia de medição linear.
-                      </span>
-                    ) : (
-                      <span>
-                        • Estimamos a distância recomendada da ponta até a cabeça do <strong>1º Metatarso em {firstMetatarsal} mm</strong> (padrão antropométrico de 28.3% do comprimento total do pé).
-                      </span>
-                    )}
-                  </p>
-                  <p>
-                    • <strong>Ajuste Recomendado:</strong> Alinhar a linha central do pedal a <strong className="text-emerald-600">{calculatedCleatOffset} mm</strong> da ponta da sapatilha. Isso posiciona o eixo do pedal exatamente sob a cabeça do metatarso, otimizando em até 12% a transmissão de energia e evitando compressão de nervos e dormência.
-                  </p>
-                </div>
-
-                {/* Mini Sole display */}
-                <div className="bg-slate-50 rounded-xl p-2 flex flex-col items-center justify-center border border-slate-100 relative h-28 overflow-hidden">
-                  {cleatType === 'road' ? (
-                    <svg className="w-16 h-24 drop-shadow-sm select-none" viewBox="0 0 100 160">
-                      <path d="M25,140 C25,155 75,155 75,140 L70,80 C70,30 65,10 50,10 C35,10 30,30 30,80 Z" fill="#1e293b" stroke="#334155" strokeWidth="2" />
-                      <line x1="50" y1="10" x2="50" y2="150" stroke="#ef4444" strokeWidth="1" strokeDasharray="3,3" opacity="0.3" />
-                      
-                      <g transform={`translate(50, ${45 + Math.max(0, Math.min(1, (calculatedCleatOffset - 50) / 60)) * 40})`} className="transition-all duration-300">
-                        <polygon points="-12,-8 12,-8 16,12 -16,12" fill="#eab308" opacity="0.9" />
-                        <circle cx="0" cy="0" r="2" fill="#0f172a" />
-                        <line x1="-20" y1="0" x2="20" y2="0" stroke="#10b981" strokeWidth="2" />
-                        <text x="0" y="-14" className="text-[9px] font-mono fill-white font-extrabold" textAnchor="middle">{calculatedCleatOffset} mm</text>
-                      </g>
-                    </svg>
-                  ) : (
-                    <svg className="w-16 h-24 drop-shadow-sm select-none" viewBox="0 0 100 160">
-                      <path d="M25,140 C25,155 75,155 75,140 L68,80 C68,30 63,10 50,10 C37,10 32,30 32,80 Z" fill="#0f172a" stroke="#1e293b" strokeWidth="2" />
-                      <line x1="50" y1="10" x2="50" y2="150" stroke="#ef4444" strokeWidth="1" strokeDasharray="3,3" opacity="0.3" />
-                      
-                      <g transform={`translate(50, ${45 + Math.max(0, Math.min(1, (calculatedCleatOffset - 50) / 60)) * 40})`} className="transition-all duration-300">
-                        <rect x="-6" y="-8" width="12" height="16" fill="#64748b" rx="2" />
-                        <line x1="-16" y1="0" x2="16" y2="0" stroke="#10b981" strokeWidth="2" />
-                        <text x="0" y="-14" className="text-[9px] font-mono fill-white font-extrabold" textAnchor="middle">{calculatedCleatOffset} mm</text>
-                      </g>
-                    </svg>
-                  )}
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    const recStr = `* Sapatilha: ${shoeSizeBr} BR (${shoeSizeBr + 2} EU) | Distância 1º Metatarso: ${firstMetatarsal} mm | Tipo de Pedal: ${cleatType === 'road' ? 'Speed/Road' : 'MTB'} | Recuo de Taco Recomendado: ${calculatedCleatOffset} mm.`;
-                    if (!fitterComments.includes(`Recuo de Taco Recomendado: ${calculatedCleatOffset} mm`)) {
-                      setFitterComments(prev => prev ? `${prev}\n\n${recStr}` : recStr);
-                    }
-                  }}
-                  className="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold py-2 px-3 rounded-xl text-[11px] flex items-center justify-center gap-1 transition cursor-pointer"
-                >
-                  <Save className="w-3 h-3" />
-                  Vincular Taco ao Laudo do Fit
-                </button>
-              </div>
-            )}
           </div>
 
           {/* Right panel: Antropometria specifications */}
@@ -5338,7 +5085,7 @@ export default function BikeFitSession({
                 <img 
                   src={customImages.firstMetatarsal} 
                   alt="Como Medir o 1º Metatarso" 
-                  className="max-h-60 w-auto object-contain rounded-lg select-none" 
+                  className="max-h-60 max-w-full object-contain rounded-lg select-none" 
                   referrerPolicy="no-referrer"
                 />
               </div>
